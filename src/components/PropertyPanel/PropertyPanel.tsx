@@ -98,9 +98,8 @@ export function PropertyPanel() {
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2.5 text-[11px] font-medium transition-colors relative ${
-                activeTab === t.id ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'
-              }`}
+              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2.5 text-[11px] font-medium transition-colors relative ${activeTab === t.id ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'
+                }`}
             >
               <Icon size={12} />
               {t.label}
@@ -178,11 +177,10 @@ export function PropertyPanel() {
                   <button
                     key={opt.value}
                     onClick={() => setFieldColSpan(tabId, sectionId, field.id, opt.value)}
-                    className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                      field.colSpan === opt.value
+                    className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-colors ${field.colSpan === opt.value
                         ? 'bg-blue-600 text-white'
                         : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     {opt.label}
                   </button>
@@ -281,9 +279,8 @@ function ToggleField({ label, checked, onChange }: { label: string; checked: boo
         className={`w-7 h-4 rounded-full transition-colors relative ${checked ? 'bg-blue-600' : 'bg-gray-300'}`}
       >
         <span
-          className={`block w-3 h-3 rounded-full bg-white shadow-sm absolute top-0.5 transition-transform ${
-            checked ? 'translate-x-3.5' : 'translate-x-0.5'
-          }`}
+          className={`block w-3 h-3 rounded-full bg-white shadow-sm absolute top-0.5 transition-transform ${checked ? 'translate-x-3.5' : 'translate-x-0.5'
+            }`}
         />
       </button>
       <span className="text-xs text-gray-600">{label}</span>
@@ -377,9 +374,8 @@ function TypeConfigField({
           className={`w-7 h-4 rounded-full transition-colors relative ${value ? 'bg-blue-600' : 'bg-gray-300'}`}
         >
           <span
-            className={`block w-3 h-3 rounded-full bg-white shadow-sm absolute top-0.5 transition-transform ${
-              value ? 'translate-x-3.5' : 'translate-x-0.5'
-            }`}
+            className={`block w-3 h-3 rounded-full bg-white shadow-sm absolute top-0.5 transition-transform ${value ? 'translate-x-3.5' : 'translate-x-0.5'
+              }`}
           />
         </button>
       </div>

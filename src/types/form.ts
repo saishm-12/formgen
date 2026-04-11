@@ -299,12 +299,67 @@ export interface Field {
   headingLevel?: 'h3' | 'h4' | 'h5';
 }
 
+// ─── Repeater (Grid + Modal pattern) ───
+// Emits GEL's <UI.Table.ModalDataTable> — the canonical child-entity collection
+// pattern used across every dept in the reference codebase.
+export type RepeaterAction = 'edit' | 'delete' | 'view';
+
+export interface RepeaterColumn {
+  title: string;        // grid header label
+  dataIndex: string;    // matches fieldCode of a field in section.fields
+  align?: 'left' | 'right' | 'center';
+}
+
+export interface RepeaterConfig {
+  // Labels shown in the grid header, add button, and modal
+  addButtonLabel: string;      // e.g. "Add Education Details"
+  modalTitle: string;          // e.g. "Education Details"
+  modalWidth?: string;         // e.g. "80%"  (default)
+
+  // Actions available on each row. rowActionRules can narrow per-row.
+  allowedActions: RepeaterAction[];
+
+  // Which section.fields to HIDE from the grid (still editable in modal).
+  // Values are fieldCodes. Empty = show all fields as columns.
+  excludedColumns: string[];
+
+  // Explicit column override. If non-empty, used instead of auto-derivation
+  // from section.fields. Each dataIndex should match a fieldCode.
+  columns?: RepeaterColumn[];
+
+  // Grid options (pass-through to Table)
+  filterDisable: boolean;      // default true — matches reference pattern
+  showAddButton: boolean;      // default true
+  controlled: boolean;         // default true
+  pageSize?: number;           // default 5
+
+  // API integration — keys used with loadingMap/errorMap in emitted code.
+  // Optional; when omitted the repeater works in pure-client mode.
+  apiKeys?: {
+    populate?: string;         // fetch existing rows
+    save?: string;             // insert/update row
+    delete?: string;           // delete row
+  };
+
+  // Empty-state message below the grid
+  emptyTextMsg?: string;
+
+  // Modal footer button visibility — matches GEL's Save & Add More / Save & Close pattern.
+  // "Save & Add More" is hidden in edit mode automatically (reference behavior).
+  showSaveAndClose: boolean;     // default true
+  showSaveAndAddMore: boolean;   // default true
+  showClose: boolean;            // default true  (Cancel button)
+}
+
 // ─── Section ───
 export interface Section {
   id: string;
   title: string;
   description?: string;
   repeatable: boolean;
+  // When repeatable=true, this drives the <UI.Table.ModalDataTable> emission.
+  // Absent config on a repeatable section = defaults applied at codegen time.
+  repeaterConfig?: RepeaterConfig;
   collapsible?: boolean;
   defaultCollapsed?: boolean;
   colSpan: ColSpan;

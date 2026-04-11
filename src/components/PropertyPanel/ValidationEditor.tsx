@@ -72,11 +72,10 @@ export function ValidationEditor({ tabId, sectionId, fieldId, validators }: Prop
                     key={opt.value}
                     onClick={() => handleAdd(opt.value)}
                     disabled={exists}
-                    className={`w-full text-left px-2 py-1 rounded text-xs transition-colors ${
-                      exists
+                    className={`w-full text-left px-2 py-1 rounded text-xs transition-colors ${exists
                         ? 'text-gray-300 cursor-not-allowed'
                         : 'text-gray-700 hover:bg-blue-100'
-                    }`}
+                      }`}
                   >
                     {opt.label}
                     {exists && <span className="text-[10px] ml-1">(added)</span>}

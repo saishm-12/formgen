@@ -6,13 +6,14 @@
  * data-driven dropdowns.
  */
 
-import { useState } from 'react';
-import type { Tab, Section } from '../types/form';
+import { useState, useMemo } from 'react';
+import type { Tab, Section, RepeaterConfig } from '../types/form';
 import type { ApplicantCard, InfoBanner } from '../types/form';
 import { useFormData, getFieldCode } from '../hooks/useFormData';
 import type { FieldOverrides } from '../engine/conditionEngine';
 import { RenderedField } from './RenderedField';
-import { User, Building2, Phone, Mail, Eye, MapPin } from 'lucide-react';
+import { RepeaterPreviewModal } from '../components/RepeatableSection/RepeaterPreviewModal';
+import { User, Building2, Phone, Mail, Eye, MapPin, Plus, Pencil, Trash2 } from 'lucide-react';
 
 interface FormRendererProps {
   tabs: Tab[];
@@ -196,6 +197,17 @@ function SectionRenderer({ section, formData, onChange, ruleOverrides }: Section
 
   if (!hasVisibleFields) return null;
 
+  if (section.repeatable) {
+    return (
+      <RepeaterSectionRenderer
+        section={section}
+        formData={formData}
+        onChange={onChange}
+        ruleOverrides={ruleOverrides}
+      />
+    );
+  }
+
   return (
     <div className="mb-6">
       {/* Section header — GEL HeaderDivider exact match */}
@@ -207,7 +219,7 @@ function SectionRenderer({ section, formData, onChange, ruleOverrides }: Section
               letterSpacing: '0.08em', color: '#1e3a5f',
               whiteSpace: 'normal', wordBreak: 'break-word',
               borderLeft: '4px solid #e11d48', paddingLeft: 8, margin: 0,
-              flexShrink: 0, maxWidth: '60%',
+              flexShrink: 0,
             }}
           >
             {section.title}
@@ -220,12 +232,12 @@ function SectionRenderer({ section, formData, onChange, ruleOverrides }: Section
       )}
 
       {section.description && (
-        <p className="text-xs text-gray-500 mb-3 ml-4">{section.description}</p>
+        <p className="text-xs text-gray-500 mb-3">{section.description}</p>
       )}
 
       {/* Fields grid — 24-column system matching GEL/AntD */}
       <div
-        className="ml-4 grid gap-x-4 gap-y-4"
+        className="grid gap-x-4 gap-y-4"
         style={{ gridTemplateColumns: 'repeat(24, 1fr)' }}
       >
         {section.fields
@@ -237,7 +249,6 @@ function SectionRenderer({ section, formData, onChange, ruleOverrides }: Section
 
             if (!isVisible) return null;
 
-            // Map our 12-col spans to 24-col grid (multiply by 2)
             const gridSpan = field.colSpan * 2;
 
             return (
@@ -253,15 +264,215 @@ function SectionRenderer({ section, formData, onChange, ruleOverrides }: Section
             );
           })}
       </div>
+    </div>
+  );
+}
 
-      {/* Repeatable section indicator */}
-      {section.repeatable && section.fields.length > 0 && (
-        <div className="ml-4 mt-4 flex items-center gap-4">
-          <button className="flex items-center gap-1.5 px-4 py-2 border border-red-300 rounded text-sm text-red-500 font-medium hover:bg-red-50 transition-colors">
-            + Add {section.title}
-          </button>
+// ─── Repeater Section — Grid + Add button + Modal ───
+
+function RepeaterSectionRenderer({ section, formData: _formData, onChange: _onChange, ruleOverrides: _ruleOverrides }: SectionRendererProps) {
+  const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+
+  const cfg = useMemo<RepeaterConfig>(() => ({
+    addButtonLabel: section.repeaterConfig?.addButtonLabel || `Add ${section.title}`,
+    modalTitle: section.repeaterConfig?.modalTitle || section.title || 'Details',
+    modalWidth: section.repeaterConfig?.modalWidth || '80%',
+    allowedActions: section.repeaterConfig?.allowedActions || ['edit', 'delete'],
+    excludedColumns: section.repeaterConfig?.excludedColumns || [],
+    filterDisable: section.repeaterConfig?.filterDisable ?? true,
+    showAddButton: section.repeaterConfig?.showAddButton ?? true,
+    controlled: section.repeaterConfig?.controlled ?? true,
+    pageSize: section.repeaterConfig?.pageSize ?? 5,
+    emptyTextMsg: section.repeaterConfig?.emptyTextMsg,
+    showSaveAndClose: section.repeaterConfig?.showSaveAndClose ?? true,
+    showSaveAndAddMore: section.repeaterConfig?.showSaveAndAddMore ?? true,
+    showClose: section.repeaterConfig?.showClose ?? true,
+  }), [section.repeaterConfig, section.title]);
+
+  // Visible fields that become grid columns
+  const visibleFields = section.fields.filter(
+    (f) => f.type !== 'spacer' && f.type !== 'divider' && f.type !== 'heading',
+  );
+  const gridColumns = visibleFields.filter(
+    (f) => !cfg.excludedColumns.includes(f.fieldCode || getFieldCode(f)),
+  );
+
+  const handleAdd = () => {
+    setEditingIndex(null);
+    setModalOpen(true);
+  };
+
+  const handleEdit = (idx: number) => {
+    setEditingIndex(idx);
+    setModalOpen(true);
+  };
+
+  const handleDelete = (idx: number) => {
+    setRows((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSave = (record: Record<string, unknown>, keepOpen: boolean) => {
+    if (editingIndex !== null) {
+      setRows((prev) => prev.map((r, i) => (i === editingIndex ? record : r)));
+    } else {
+      setRows((prev) => [...prev, record]);
+    }
+    if (!keepOpen) {
+      setModalOpen(false);
+    }
+    setEditingIndex(null);
+  };
+
+  return (
+    <div className="mb-6">
+      {/* Section header with Add button on the right */}
+      {section.title && (
+        <div className="flex items-start gap-0 mb-4">
+          <h3
+            style={{
+              fontSize: 13, fontWeight: 700, textTransform: 'uppercase',
+              letterSpacing: '0.08em', color: '#1e3a5f',
+              whiteSpace: 'normal', wordBreak: 'break-word',
+              borderLeft: '4px solid #e11d48', paddingLeft: 8, margin: 0,
+              flexShrink: 0,
+            }}
+          >
+            {section.title}
+          </h3>
+          <div
+            className="flex-1 ml-3 self-center"
+            style={{ height: 4, borderRadius: 2, background: 'linear-gradient(to right, #e11d48, #fda4af, transparent)' }}
+          />
+          {cfg.showAddButton && (
+            <button
+              onClick={handleAdd}
+              className="flex items-center gap-1 shrink-0 self-start transition-colors"
+              style={{
+                background: '#fff',
+                color: '#f5222d',
+                border: '1px solid #f5222d',
+                borderRadius: 4,
+                padding: '4px 14px',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Plus size={13} />
+              {cfg.addButtonLabel}
+            </button>
+          )}
         </div>
       )}
+
+      {section.description && (
+        <p className="text-xs text-gray-500 mb-3">{section.description}</p>
+      )}
+
+      {/* Data grid */}
+      {rows.length === 0 ? (
+        <div
+          className="text-center py-6 rounded"
+          style={{ background: '#fafafa', border: '1px dashed #d9d9d9' }}
+        >
+          <p className="text-xs" style={{ color: '#8c8c8c' }}>
+            {cfg.emptyTextMsg || `No ${section.title || 'details'} have been added. Click "${cfg.addButtonLabel}" to add.`}
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded" style={{ border: '1px solid #e5e7eb' }}>
+          <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ background: '#fafafa' }}>
+                <th
+                  className="text-left text-[11px] font-semibold uppercase tracking-wide px-3 py-2"
+                  style={{ color: '#595959', borderBottom: '1px solid #e5e7eb', width: 40 }}
+                >
+                  #
+                </th>
+                {gridColumns.map((f) => (
+                  <th
+                    key={f.id}
+                    className="text-left text-[11px] font-semibold uppercase tracking-wide px-3 py-2"
+                    style={{ color: '#595959', borderBottom: '1px solid #e5e7eb' }}
+                  >
+                    {f.label}
+                  </th>
+                ))}
+                {cfg.allowedActions.length > 0 && (
+                  <th
+                    className="text-center text-[11px] font-semibold uppercase tracking-wide px-3 py-2"
+                    style={{ color: '#595959', borderBottom: '1px solid #e5e7eb', width: 80 }}
+                  >
+                    Actions
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, rowIdx) => (
+                <tr key={rowIdx} className="hover:bg-gray-50 transition-colors">
+                  <td className="px-3 py-2 text-xs" style={{ color: '#8c8c8c', borderBottom: '1px solid #f0f0f0' }}>
+                    {rowIdx + 1}
+                  </td>
+                  {gridColumns.map((f) => {
+                    const code = f.fieldCode || getFieldCode(f);
+                    const val = row[code];
+                    return (
+                      <td
+                        key={f.id}
+                        className="px-3 py-2 text-xs"
+                        style={{ color: '#262626', borderBottom: '1px solid #f0f0f0' }}
+                      >
+                        {val !== undefined && val !== null ? String(val) : '-'}
+                      </td>
+                    );
+                  })}
+                  {cfg.allowedActions.length > 0 && (
+                    <td
+                      className="px-3 py-2 text-center"
+                      style={{ borderBottom: '1px solid #f0f0f0' }}
+                    >
+                      <div className="flex items-center justify-center gap-2">
+                        {cfg.allowedActions.includes('edit') && (
+                          <button
+                            onClick={() => handleEdit(rowIdx)}
+                            className="p-1 rounded hover:bg-blue-50 text-gray-400 hover:text-blue-600 transition-colors"
+                            title="Edit"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                        )}
+                        {cfg.allowedActions.includes('delete') && (
+                          <button
+                            onClick={() => handleDelete(rowIdx)}
+                            className="p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors"
+                            title="Delete"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Preview modal */}
+      <RepeaterPreviewModal
+        open={modalOpen}
+        onClose={() => { setModalOpen(false); setEditingIndex(null); }}
+        section={section}
+        config={cfg}
+        editingRecord={editingIndex !== null ? rows[editingIndex] : null}
+        onSave={handleSave}
+      />
     </div>
   );
 }

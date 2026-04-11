@@ -16,8 +16,9 @@ import { ApplicantCard } from '../ApplicantCard/ApplicantCard';
 import { InfoBanner } from '../InfoBanner/InfoBanner';
 import { JsonPreviewPanel } from './JsonPreviewPanel';
 import { PropertyPanel } from '../PropertyPanel/PropertyPanel';
+import { FormRenderer } from '../../renderer/FormRenderer';
 import type { InsertPosition } from '../../types/form';
-import { Code2, Eye, UserCircle, Info, FileText, PanelRightOpen } from 'lucide-react';
+import { Code2, Eye, UserCircle, Info, FileText, PanelRightOpen, Maximize2, X } from 'lucide-react';
 
 export function FormBuilder() {
   const {
@@ -35,6 +36,7 @@ export function FormBuilder() {
     tabId: activeTabId,
   });
   const [showJsonPanel, setShowJsonPanel] = useState(false);
+  const [showFullPreview, setShowFullPreview] = useState(false);
 
   // DnD sensors — require 5px movement to start drag (avoids accidental drags)
   const sensors = useSensors(
@@ -107,11 +109,10 @@ export function FormBuilder() {
         <div className="flex items-center gap-2">
           <button
             onClick={toggleInfoBanner}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-              infoBanner.enabled
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${infoBanner.enabled
                 ? 'bg-amber-50 text-amber-600 border border-amber-200'
                 : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-            }`}
+              }`}
           >
             <Info size={14} />
             Info Banner
@@ -119,11 +120,10 @@ export function FormBuilder() {
 
           <button
             onClick={toggleApplicantCard}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-              applicantCard.enabled
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${applicantCard.enabled
                 ? 'bg-blue-50 text-blue-600 border border-blue-200'
                 : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-            }`}
+              }`}
           >
             <UserCircle size={14} />
             Applicant Card
@@ -140,12 +140,19 @@ export function FormBuilder() {
           )}
 
           <button
+            onClick={() => setShowFullPreview(true)}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium transition-colors bg-gray-100 text-gray-600 hover:bg-gray-200"
+          >
+            <Maximize2 size={14} />
+            Preview
+          </button>
+
+          <button
             onClick={() => setShowJsonPanel(!showJsonPanel)}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium transition-colors ${
-              showJsonPanel
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium transition-colors ${showJsonPanel
                 ? 'bg-gray-900 text-white'
                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            }`}
+              }`}
           >
             {showJsonPanel ? <Eye size={14} /> : <Code2 size={14} />}
             {showJsonPanel ? 'Hide Output' : 'View Output'}
@@ -253,6 +260,43 @@ export function FormBuilder() {
         insertPosition={insertPosition}
         onInsert={handleInsert}
       />
+
+      {/* ── Full-screen Preview Overlay ── */}
+      {showFullPreview && (
+        <div
+          className="fixed inset-0 z-50 overflow-y-auto"
+          style={{ background: '#f0f2f5' }}
+        >
+          {/* Sticky close bar */}
+          <div
+            className="sticky top-0 z-10 flex items-center justify-between px-6 py-3 shadow-sm"
+            style={{ background: '#fff', borderBottom: '1px solid #e5e7eb' }}
+          >
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-red-500" />
+              <span className="text-sm font-semibold text-gray-700">Form Preview</span>
+              <span className="text-xs text-gray-400 ml-2">— This is how the form will look to applicants</span>
+            </div>
+            <button
+              onClick={() => setShowFullPreview(false)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
+            >
+              <X size={14} />
+              Close Preview
+            </button>
+          </div>
+
+          {/* Form content at realistic page width */}
+          <div className="max-w-5xl mx-auto px-6 py-6">
+            <FormRenderer
+              tabs={tabs}
+              formName={formName}
+              infoBanner={infoBanner}
+              applicantCard={applicantCard}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

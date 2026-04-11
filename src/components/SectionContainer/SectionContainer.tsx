@@ -11,6 +11,8 @@ import type { Section, InsertPosition, FieldType, ColSpan } from '../../types/fo
 import { FieldRenderer } from '../FieldRenderer/FieldRenderer';
 import { AddButton } from '../AddComponent/AddButton';
 import { AddComponentModal } from '../AddComponent/AddComponentModal';
+import { RepeaterConfigEditor } from '../PropertyPanel/RepeaterConfigEditor';
+import { RepeaterPreviewModal } from '../RepeatableSection/RepeaterPreviewModal';
 import {
   Trash2, Repeat, Plus, GripVertical,
   ChevronDown, ChevronRight, FoldVertical,
@@ -34,6 +36,8 @@ export function SectionContainer({ section, tabId }: SectionContainerProps) {
     addField, setSectionColSpan, reorderFields,
   } = useFormStore();
   const [modalOpen, setModalOpen] = useState(false);
+  const [repeaterConfigOpen, setRepeaterConfigOpen] = useState(false);
+  const [repeaterPreviewOpen, setRepeaterPreviewOpen] = useState(false);
   const [insertPosition, setInsertPosition] = useState<InsertPosition>({
     tabId,
     sectionId: section.id,
@@ -130,12 +134,41 @@ export function SectionContainer({ section, tabId }: SectionContainerProps) {
           style={{ height: 4, borderRadius: 2, background: 'linear-gradient(to right, #e11d48, #fda4af, transparent)' }}
         />
 
+        {/* Add button for repeater — always visible on the header line */}
+        {section.repeatable && section.fields.length > 0 && (
+          <button
+            onClick={() => setRepeaterPreviewOpen(true)}
+            className="flex items-center gap-1 px-3 py-1 rounded text-[11px] font-semibold shrink-0 self-start transition-colors"
+            style={{
+              background: '#fff',
+              color: '#f5222d',
+              border: '1px solid #f5222d',
+            }}
+          >
+            <Plus size={12} />
+            {section.repeaterConfig?.addButtonLabel || `Add ${section.title}`}
+          </button>
+        )}
+
         {/* Controls */}
         <div className="flex items-center gap-1 opacity-0 group-hover/header:opacity-100 transition-opacity shrink-0 self-start mt-1">
-          {section.repeatable && (
-            <span className="flex items-center gap-1 px-2 py-0.5 bg-purple-50 rounded text-[10px] text-purple-600 font-medium">
+          {/* Repeater: clickable badge when on, toggle button when off */}
+          {section.repeatable ? (
+            <button
+              onClick={() => setRepeaterConfigOpen(true)}
+              className="flex items-center gap-1 px-2 py-0.5 bg-purple-50 hover:bg-purple-100 rounded text-[10px] text-purple-600 font-medium transition-colors"
+              title="Configure repeater (grid + modal)"
+            >
               <Repeat size={10} /> Repeatable
-            </span>
+            </button>
+          ) : (
+            <button
+              onClick={() => updateSection(tabId, section.id, { repeatable: true })}
+              className="p-1 rounded text-gray-400 hover:text-purple-600 hover:bg-purple-50 transition-colors"
+              title="Convert to repeatable (grid + modal)"
+            >
+              <Repeat size={12} />
+            </button>
           )}
 
           {/* Collapsible toggle */}
@@ -227,18 +260,12 @@ export function SectionContainer({ section, tabId }: SectionContainerProps) {
             </div>
           )}
 
-          {/* Repeatable footer */}
+          {/* Repeatable empty state hint */}
           {section.repeatable && section.fields.length > 0 && (
-            <div className="ml-4 mt-4 flex items-center gap-4">
-              <button className="flex items-center gap-1.5 px-4 py-2 border border-red-300 rounded text-sm text-red-500 font-medium hover:bg-red-50 transition-colors shrink-0">
-                <Plus size={14} />
-                Add {section.title}
-              </button>
-              <div className="flex-1 p-4 bg-gray-50 border border-dashed border-gray-200 rounded text-center">
-                <p className="text-xs text-gray-400">
-                  Details not added. Please click 'Add {section.title}' button above to add the details.
-                </p>
-              </div>
+            <div className="ml-4 mt-3 p-3 bg-gray-50 border border-dashed border-gray-200 rounded text-center">
+              <p className="text-[11px] text-gray-400">
+                {section.repeaterConfig?.emptyTextMsg || `No ${section.title || 'details'} added. Click the "${section.repeaterConfig?.addButtonLabel || `Add ${section.title}`}" button to add.`}
+              </p>
             </div>
           )}
         </>
@@ -250,6 +277,38 @@ export function SectionContainer({ section, tabId }: SectionContainerProps) {
         insertPosition={insertPosition}
         onInsert={handleInsert}
       />
+
+      <RepeaterConfigEditor
+        open={repeaterConfigOpen}
+        onClose={() => setRepeaterConfigOpen(false)}
+        tabId={tabId}
+        section={section}
+      />
+
+      {section.repeatable && (
+        <RepeaterPreviewModal
+          open={repeaterPreviewOpen}
+          onClose={() => setRepeaterPreviewOpen(false)}
+          section={section}
+          config={{
+            addButtonLabel: section.repeaterConfig?.addButtonLabel || `Add ${section.title}`,
+            modalTitle: section.repeaterConfig?.modalTitle || section.title || 'Details',
+            modalWidth: section.repeaterConfig?.modalWidth || '80%',
+            allowedActions: section.repeaterConfig?.allowedActions || ['edit', 'delete'],
+            excludedColumns: section.repeaterConfig?.excludedColumns || [],
+            filterDisable: section.repeaterConfig?.filterDisable ?? true,
+            showAddButton: section.repeaterConfig?.showAddButton ?? true,
+            controlled: section.repeaterConfig?.controlled ?? true,
+            pageSize: section.repeaterConfig?.pageSize ?? 5,
+            emptyTextMsg: section.repeaterConfig?.emptyTextMsg,
+            showSaveAndClose: section.repeaterConfig?.showSaveAndClose ?? true,
+            showSaveAndAddMore: section.repeaterConfig?.showSaveAndAddMore ?? true,
+            showClose: section.repeaterConfig?.showClose ?? true,
+          }}
+          editingRecord={null}
+          onSave={() => setRepeaterPreviewOpen(false)}
+        />
+      )}
     </div>
   );
 }

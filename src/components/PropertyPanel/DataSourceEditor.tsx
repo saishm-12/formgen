@@ -59,11 +59,10 @@ export function DataSourceEditor({ tabId, sectionId, fieldId, dataSource }: Prop
           <button
             key={value}
             onClick={() => switchType(value)}
-            className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-              currentType === value
+            className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${currentType === value
                 ? 'bg-white text-gray-800 shadow-sm'
                 : 'text-gray-500 hover:text-gray-700'
-            }`}
+              }`}
           >
             <Icon size={12} />
             {label}
