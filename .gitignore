@@ -12,10 +12,8 @@ dist
 dist-ssr
 *.local
 
-# Reference codebases — local only, not part of the app
+# Local reference/scratch files — do NOT commit
 codes/
-
-# Local reference/scratch files
 *.txt
 doclist.txt
 Goa Online Revamp docs (docx)/

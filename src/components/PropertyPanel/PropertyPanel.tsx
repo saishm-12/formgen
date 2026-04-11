@@ -54,7 +54,7 @@ export function PropertyPanel() {
 
   if (!sel || !selectedField) return null;
 
-  const { field, tab, section } = sel;
+  const { field } = sel;
   const { tabId, sectionId } = selectedField;
   const entry = componentRegistry[field.type];
   const typeConfigKeys = entry?.typeConfigKeys ?? [];
@@ -335,7 +335,6 @@ const TYPE_CONFIG_LABELS: Record<string, string> = {
   // Misc
   onlyDigits: 'Digits Only', allowCopy: 'Allow Copy', allowPaste: 'Allow Paste',
   compact: 'Compact Mode', BtnName: 'Button Name',
-  showState: 'Show State',
 };
 
 const BOOLEAN_KEYS = new Set([

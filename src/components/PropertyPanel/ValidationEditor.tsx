@@ -39,7 +39,6 @@ export function ValidationEditor({ tabId, sectionId, fieldId, validators }: Prop
   const [showAdd, setShowAdd] = useState(false);
 
   const handleAdd = (type: ValidatorType) => {
-    const option = VALIDATOR_OPTIONS.find((o) => o.value === type);
     addFieldValidator(tabId, sectionId, fieldId, {
       type,
       message: getDefaultMessage(type),

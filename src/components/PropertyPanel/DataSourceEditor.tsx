@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { useFormStore } from '../../store/formStore';
 import type { DataSource, DataSourceType } from '../../types/form';
-import { Database, Globe, Link2, Plus, Trash2 } from 'lucide-react';
+import { Database, Globe, Link2, Trash2 } from 'lucide-react';
 
 interface Props {
   tabId: string;
@@ -20,7 +20,7 @@ interface Props {
 }
 
 export function DataSourceEditor({ tabId, sectionId, fieldId, dataSource }: Props) {
-  const { updateFieldDataSource, updateField, getAllFields } = useFormStore();
+  const { updateFieldDataSource, getAllFields } = useFormStore();
   const allFields = getAllFields();
   const [showAdvanced, setShowAdvanced] = useState(false);
 
