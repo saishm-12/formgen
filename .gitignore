@@ -12,6 +12,15 @@ dist
 dist-ssr
 *.local
 
+# Reference codebases — local only, not part of the app
+codes/
+
+# Local reference/scratch files
+*.txt
+doclist.txt
+Goa Online Revamp docs (docx)/
+.claude/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -1,11 +1,12 @@
 import { useFormStore } from '../../store/formStore';
-import { User, Building2, MapPin, Phone, Mail, Eye, Settings, X, ChevronDown } from 'lucide-react';
+import { User, Building2, MapPin, Phone, Mail, Eye, Settings, X, ChevronDown, ChevronUp, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import type { ApplicantType } from '../../types/form';
 
 export function ApplicantCard() {
   const { applicantCard, updateApplicantCard, updateApplicantCardFields, toggleApplicantCard } = useFormStore();
   const [editing, setEditing] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   if (!applicantCard.enabled) return null;
 
@@ -13,10 +14,14 @@ export function ApplicantCard() {
   const AvatarIcon = isCompany ? Building2 : User;
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden group/card relative">
-      {/* Top right badge */}
-      <div className="absolute top-3 right-3 flex items-center gap-2">
-        <span className="px-3 py-1 bg-red-500 text-white text-[10px] font-bold uppercase tracking-wider rounded">
+    <div className="bg-white rounded overflow-hidden group/card relative" style={{ border: '1px solid #e5e7eb' }}>
+      {/* Top-right badges & builder controls */}
+      <div className="absolute top-3 right-3 flex items-center gap-2 z-10">
+        {/* GEL APPLICANT badge — orange */}
+        <span
+          className="px-3 py-0.5 text-white text-[10px] font-bold uppercase tracking-wider rounded"
+          style={{ background: '#fa8c16' }}
+        >
           {isCompany ? 'Organization' : 'Applicant'}
         </span>
         <button
@@ -42,17 +47,17 @@ export function ApplicantCard() {
             <div className="flex rounded-lg overflow-hidden border border-gray-200">
               <button
                 onClick={() => updateApplicantCard({ type: 'individual' as ApplicantType })}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${
-                  !isCompany ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${!isCompany ? 'text-white' : 'bg-white text-gray-600 hover:bg-gray-50'
+                  }`}
+                style={!isCompany ? { background: '#1677ff' } : {}}
               >
                 <User size={12} /> Individual
               </button>
               <button
                 onClick={() => updateApplicantCard({ type: 'company' as ApplicantType })}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${
-                  isCompany ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${isCompany ? 'text-white' : 'bg-white text-gray-600 hover:bg-gray-50'
+                  }`}
+                style={isCompany ? { background: '#1677ff' } : {}}
               >
                 <Building2 size={12} /> Company
               </button>
@@ -60,15 +65,17 @@ export function ApplicantCard() {
           </div>
         )}
 
+        {/* ── Header row: avatar + name + badge + change link ── */}
         <div className="flex items-start gap-4">
-          {/* Avatar */}
-          <div className={`w-14 h-14 rounded-full flex items-center justify-center shrink-0 border-2 ${
-            isCompany ? 'bg-blue-50 border-blue-200' : 'bg-gray-100 border-gray-200'
-          }`}>
-            <AvatarIcon size={28} className={isCompany ? 'text-blue-400' : 'text-gray-400'} />
+          {/* Avatar — solid blue circle matching GEL */}
+          <div
+            className="w-12 h-12 rounded-full flex items-center justify-center shrink-0"
+            style={{ background: '#1677ff' }}
+          >
+            <AvatarIcon size={26} className="text-white" />
           </div>
 
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 pr-24">
             {/* Name */}
             {editing ? (
               <input
@@ -83,20 +90,44 @@ export function ApplicantCard() {
               </div>
             )}
 
-            {/* Badge */}
-            <div className="mt-0.5 mb-3 flex items-center gap-2">
-              <span className={`inline-block px-2 py-0.5 border text-[11px] font-medium rounded ${
-                isCompany
-                  ? 'border-blue-300 text-blue-600 bg-blue-50'
-                  : 'border-green-300 text-green-600 bg-green-50'
-              }`}>
+            {/* Badge row + Change Applicant link */}
+            <div className="mt-1 flex items-center gap-3 flex-wrap">
+              {/* Type badge — blue for Individual, blue for Company (matches GEL) */}
+              <span
+                className="inline-block px-2.5 py-0.5 text-[11px] font-medium rounded border"
+                style={{ background: '#e6f4ff', borderColor: '#91caff', color: '#1677ff' }}
+              >
                 {isCompany ? 'Company' : 'Individual'}
               </span>
+              {/* Change Applicant link */}
+              <button
+                className="flex items-center gap-1 text-xs font-medium"
+                style={{ color: '#f5222d' }}
+              >
+                <Pencil size={11} />
+                Change Applicant
+              </button>
             </div>
+          </div>
+
+          {/* Collapse toggle — right side */}
+          <button
+            onClick={() => setCollapsed(!collapsed)}
+            className="p-1 rounded hover:bg-gray-100 text-gray-400 self-center"
+          >
+            {collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+          </button>
+        </div>
+
+        {/* ── Contact/address section (collapsible) ── */}
+        {!collapsed && (
+          <>
+            {/* Separator */}
+            <div className="border-t mt-4 mb-3" style={{ borderColor: '#e5e7eb' }} />
 
             {/* Company-specific fields */}
             {isCompany && (
-              <div className="mb-3 space-y-2 border-b border-gray-100 pb-3">
+              <div className="mb-3 pb-3 border-b" style={{ borderColor: '#f0f0f0' }}>
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <Building2 size={14} className="text-gray-400 shrink-0" />
                   {editing ? (
@@ -110,7 +141,7 @@ export function ApplicantCard() {
                     <span>{applicantCard.fields.companyName || 'Company / Organization Name'}</span>
                   )}
                 </div>
-                <div className="flex items-center gap-4 ml-5 text-sm text-gray-500">
+                <div className="flex items-center gap-4 ml-5 mt-1 text-sm text-gray-500">
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-gray-400">Designation:</span>
                     {editing ? (
@@ -200,14 +231,10 @@ export function ApplicantCard() {
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* Collapse indicator */}
-        <div className="flex justify-center mt-2">
-          <ChevronDown size={16} className="text-gray-300" />
-        </div>
+          </>
+        )}
       </div>
     </div>
   );
 }
+

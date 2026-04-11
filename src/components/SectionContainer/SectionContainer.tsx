@@ -1,10 +1,20 @@
 import { useState } from 'react';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  DndContext, closestCenter, PointerSensor, useSensor, useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
 import { useFormStore } from '../../store/formStore';
 import type { Section, InsertPosition, FieldType, ColSpan } from '../../types/form';
 import { FieldRenderer } from '../FieldRenderer/FieldRenderer';
 import { AddButton } from '../AddComponent/AddButton';
 import { AddComponentModal } from '../AddComponent/AddComponentModal';
-import { Trash2, Repeat, Plus } from 'lucide-react';
+import {
+  Trash2, Repeat, Plus, GripVertical,
+  ChevronDown, ChevronRight, FoldVertical,
+} from 'lucide-react';
 
 interface SectionContainerProps {
   section: Section;
@@ -19,19 +29,45 @@ const COL_SPAN_OPTIONS: { value: ColSpan; label: string }[] = [
 ];
 
 export function SectionContainer({ section, tabId }: SectionContainerProps) {
-  const { removeSection, updateSectionTitle, addField, setSectionColSpan } = useFormStore();
+  const {
+    removeSection, updateSectionTitle, updateSection,
+    addField, setSectionColSpan, reorderFields,
+  } = useFormStore();
   const [modalOpen, setModalOpen] = useState(false);
   const [insertPosition, setInsertPosition] = useState<InsertPosition>({
     tabId,
     sectionId: section.id,
   });
+  const [collapsed, setCollapsed] = useState(section.defaultCollapsed ?? false);
+
+  // Section-level sortable (for reordering sections)
+  const {
+    attributes, listeners, setNodeRef, transform, transition, isDragging,
+  } = useSortable({ id: `section-${section.id}` });
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    gridColumn: `span ${section.colSpan}`,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  // Field-level DnD
+  const fieldSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+  );
+  const handleFieldDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const fields = section.fields;
+    const fromIndex = fields.findIndex((f) => `field-${f.id}` === active.id);
+    const toIndex = fields.findIndex((f) => `field-${f.id}` === over.id);
+    if (fromIndex !== -1 && toIndex !== -1) {
+      reorderFields(tabId, section.id, fromIndex, toIndex);
+    }
+  };
 
   const handleOpenFieldModal = (fieldIndex?: number) => {
-    setInsertPosition({
-      tabId,
-      sectionId: section.id,
-      fieldIndex,
-    });
+    setInsertPosition({ tabId, sectionId: section.id, fieldIndex });
     setModalOpen(true);
   };
 
@@ -41,33 +77,81 @@ export function SectionContainer({ section, tabId }: SectionContainerProps) {
     }
   };
 
+  const fieldIds = section.fields.map((f) => `field-${f.id}`);
+
   return (
     <div
+      ref={setNodeRef}
+      style={style}
       className="group/section relative"
-      style={{ gridColumn: `span ${section.colSpan}` }}
     >
-      {/* Section header */}
-      <div className="flex items-center gap-3 mb-4 group/header">
-        <div className="w-1 h-5 bg-red-500 rounded-full shrink-0" />
+      {/* Section header — GEL HeaderDivider style */}
+      <div className="flex items-start gap-0 mb-4 group/header">
+        {/* Drag handle */}
+        <div
+          {...attributes}
+          {...listeners}
+          className="cursor-grab active:cursor-grabbing p-0.5 mr-1 mt-0.5 opacity-0 group-hover/header:opacity-100 transition-opacity text-gray-400 hover:text-gray-600"
+          title="Drag to reorder section"
+        >
+          <GripVertical size={14} />
+        </div>
 
-        <input
-          type="text"
-          value={section.title}
-          onChange={(e) => updateSectionTitle(tabId, section.id, e.target.value)}
-          className="text-sm font-bold text-gray-800 uppercase tracking-wider bg-transparent border-none outline-none hover:text-red-600 focus:text-red-600 shrink-0 max-w-[250px]"
-          placeholder="Section title"
+        {/* Collapse toggle (if collapsible) */}
+        {section.collapsible && (
+          <button
+            onClick={() => setCollapsed(!collapsed)}
+            className="p-0.5 mr-1 mt-0.5 text-gray-400 hover:text-gray-600"
+          >
+            {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+          </button>
+        )}
+
+        {/* Left-border + title */}
+        <div style={{ borderLeft: '4px solid #e11d48', paddingLeft: 8, flex: '0 1 auto', minWidth: 0 }}>
+          <input
+            type="text"
+            value={section.title}
+            onChange={(e) => updateSectionTitle(tabId, section.id, e.target.value)}
+            placeholder="Section title"
+            className="bg-transparent border-none outline-none w-full"
+            style={{
+              fontSize: 13, fontWeight: 700, textTransform: 'uppercase',
+              letterSpacing: '0.08em', color: '#1e3a5f',
+              whiteSpace: 'normal', wordBreak: 'break-word',
+              cursor: 'text', display: 'block',
+            }}
+          />
+        </div>
+
+        {/* Gradient line */}
+        <div
+          className="flex-1 ml-3 self-start mt-2"
+          style={{ height: 4, borderRadius: 2, background: 'linear-gradient(to right, #e11d48, #fda4af, transparent)' }}
         />
 
-        <div className="flex-1 h-px bg-gradient-to-r from-red-300 to-transparent" />
-
         {/* Controls */}
-        <div className="flex items-center gap-1 opacity-0 group-hover/header:opacity-100 transition-opacity shrink-0">
+        <div className="flex items-center gap-1 opacity-0 group-hover/header:opacity-100 transition-opacity shrink-0 self-start mt-1">
           {section.repeatable && (
             <span className="flex items-center gap-1 px-2 py-0.5 bg-purple-50 rounded text-[10px] text-purple-600 font-medium">
               <Repeat size={10} /> Repeatable
             </span>
           )}
 
+          {/* Collapsible toggle */}
+          <button
+            onClick={() => updateSection(tabId, section.id, { collapsible: !section.collapsible })}
+            className={`p-1 rounded transition-colors ${
+              section.collapsible
+                ? 'bg-blue-50 text-blue-500'
+                : 'text-gray-400 hover:text-blue-500 hover:bg-blue-50'
+            }`}
+            title={section.collapsible ? 'Remove collapsible' : 'Make collapsible'}
+          >
+            <FoldVertical size={12} />
+          </button>
+
+          {/* Col span */}
           <div className="flex items-center bg-white border border-gray-200 rounded shadow-sm overflow-hidden">
             {COL_SPAN_OPTIONS.map((opt) => (
               <button
@@ -94,55 +178,70 @@ export function SectionContainer({ section, tabId }: SectionContainerProps) {
         </div>
       </div>
 
-      {/* Fields grid */}
-      {section.fields.length === 0 ? (
-        <div className="ml-4">
-          <AddButton
-            onClick={() => handleOpenFieldModal()}
-            label="Add Field"
-            variant="empty"
-          />
+      {/* Section description */}
+      <div className="ml-4 mb-2">
+        <input
+          type="text"
+          value={section.description ?? ''}
+          onChange={(e) => updateSection(tabId, section.id, { description: e.target.value || undefined })}
+          className="text-xs text-gray-400 bg-transparent border-none outline-none w-full placeholder-gray-300"
+          placeholder="Section description (optional)..."
+        />
+      </div>
+
+      {/* Collapsed state */}
+      {section.collapsible && collapsed ? (
+        <div className="ml-4 py-3 text-xs text-gray-400 italic border border-dashed border-gray-200 rounded text-center">
+          {section.fields.length} field{section.fields.length !== 1 ? 's' : ''} &middot; click ▸ to expand
         </div>
       ) : (
-        <div className="ml-4 space-y-3">
-          <div
-            className="grid gap-x-4 gap-y-5"
-            style={{ gridTemplateColumns: 'repeat(12, 1fr)' }}
-          >
-            {section.fields.map((field, idx) => (
-              <FieldRenderer
-                key={field.id}
-                field={field}
-                tabId={tabId}
-                sectionId={section.id}
-                index={idx}
-                onInsertAt={(insertIdx) => handleOpenFieldModal(insertIdx)}
-              />
-            ))}
-          </div>
+        <>
+          {/* Fields grid with DnD */}
+          {section.fields.length === 0 ? (
+            <div className="ml-4">
+              <AddButton onClick={() => handleOpenFieldModal()} label="Add Field" variant="empty" />
+            </div>
+          ) : (
+            <div className="ml-4 space-y-3">
+              <DndContext sensors={fieldSensors} collisionDetection={closestCenter} onDragEnd={handleFieldDragEnd}>
+                <SortableContext items={fieldIds} strategy={rectSortingStrategy}>
+                  <div
+                    className="grid gap-x-4 gap-y-5"
+                    style={{ gridTemplateColumns: 'repeat(12, 1fr)' }}
+                  >
+                    {section.fields.map((field, idx) => (
+                      <FieldRenderer
+                        key={field.id}
+                        field={field}
+                        tabId={tabId}
+                        sectionId={section.id}
+                        index={idx}
+                        onInsertAt={(insertIdx) => handleOpenFieldModal(insertIdx)}
+                      />
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
 
-          {/* Add at the end */}
-          <AddButton
-            onClick={() => handleOpenFieldModal()}
-            label="Add Field"
-            variant="between"
-          />
-        </div>
-      )}
+              <AddButton onClick={() => handleOpenFieldModal()} label="Add Field" variant="between" />
+            </div>
+          )}
 
-      {/* Repeatable footer */}
-      {section.repeatable && section.fields.length > 0 && (
-        <div className="ml-4 mt-4 flex items-center gap-4">
-          <button className="flex items-center gap-1.5 px-4 py-2 border border-red-300 rounded text-sm text-red-500 font-medium hover:bg-red-50 transition-colors shrink-0">
-            <Plus size={14} />
-            Add {section.title}
-          </button>
-          <div className="flex-1 p-4 bg-gray-50 border border-dashed border-gray-200 rounded text-center">
-            <p className="text-xs text-gray-400">
-              Details not added. Please click 'Add {section.title}' button above to add the details.
-            </p>
-          </div>
-        </div>
+          {/* Repeatable footer */}
+          {section.repeatable && section.fields.length > 0 && (
+            <div className="ml-4 mt-4 flex items-center gap-4">
+              <button className="flex items-center gap-1.5 px-4 py-2 border border-red-300 rounded text-sm text-red-500 font-medium hover:bg-red-50 transition-colors shrink-0">
+                <Plus size={14} />
+                Add {section.title}
+              </button>
+              <div className="flex-1 p-4 bg-gray-50 border border-dashed border-gray-200 rounded text-center">
+                <p className="text-xs text-gray-400">
+                  Details not added. Please click 'Add {section.title}' button above to add the details.
+                </p>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       <AddComponentModal

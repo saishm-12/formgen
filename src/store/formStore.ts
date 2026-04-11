@@ -1,11 +1,20 @@
 import { create } from 'zustand';
 import type {
   Tab, Section, Field, ActionButton, ColSpan, FieldType,
-  FormState, ApplicantCard, InfoBanner,
+  FormState, ApplicantCard, InfoBanner, FieldRule, FieldValidator,
+  DataSource,
 } from '../types/form';
+import { componentRegistry } from '../registry/componentRegistry';
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+}
+
+// ─── Selection State ───
+export interface FieldSelection {
+  tabId: string;
+  sectionId: string;
+  fieldId: string;
 }
 
 const defaultTab: Tab = {
@@ -15,6 +24,7 @@ const defaultTab: Tab = {
   actions: [
     { id: generateId(), label: 'Save & Proceed', type: 'submit', variant: 'primary' },
   ],
+  rules: [],
 };
 
 const defaultApplicantCard: ApplicantCard = {
@@ -43,18 +53,27 @@ const defaultInfoBanner: InfoBanner = {
 };
 
 interface FormStore extends FormState {
+  // ── Selection ──
+  selectedField: FieldSelection | null;
+  selectField: (tabId: string, sectionId: string, fieldId: string) => void;
+  clearSelection: () => void;
+
   // Tab actions
   addTab: (name?: string) => void;
   removeTab: (tabId: string) => void;
   renameTab: (tabId: string, name: string) => void;
   setActiveTab: (tabId: string) => void;
+  reorderTabs: (fromIndex: number, toIndex: number) => void;
+  duplicateTab: (tabId: string) => void;
 
   // Section actions
   addSection: (tabId: string, sectionIndex?: number, repeatable?: boolean) => void;
   removeSection: (tabId: string, sectionId: string) => void;
   updateSectionTitle: (tabId: string, sectionId: string, title: string) => void;
+  updateSection: (tabId: string, sectionId: string, updates: Partial<Section>) => void;
   resizeSection: (tabId: string, sectionId: string) => void;
   setSectionColSpan: (tabId: string, sectionId: string, colSpan: ColSpan) => void;
+  reorderSections: (tabId: string, fromIndex: number, toIndex: number) => void;
 
   // Field actions
   addField: (tabId: string, sectionId: string, fieldType: FieldType, fieldIndex?: number) => void;
@@ -65,6 +84,8 @@ interface FormStore extends FormState {
   addFieldOption: (tabId: string, sectionId: string, fieldId: string) => void;
   removeFieldOption: (tabId: string, sectionId: string, fieldId: string, optionIndex: number) => void;
   updateFieldOption: (tabId: string, sectionId: string, fieldId: string, optionIndex: number, updates: Partial<{ label: string; value: string }>) => void;
+  reorderFields: (tabId: string, sectionId: string, fromIndex: number, toIndex: number) => void;
+  moveFieldToSection: (fromTabId: string, fromSectionId: string, fieldId: string, toTabId: string, toSectionId: string, toIndex: number) => void;
 
   // Button modal actions
   toggleButtonModal: (tabId: string, sectionId: string, fieldId: string) => void;
@@ -72,6 +93,19 @@ interface FormStore extends FormState {
   removeButtonModalField: (tabId: string, sectionId: string, buttonFieldId: string, modalFieldId: string) => void;
   updateButtonModalField: (tabId: string, sectionId: string, buttonFieldId: string, modalFieldId: string, updates: Partial<Field>) => void;
   updateButtonModalTitle: (tabId: string, sectionId: string, buttonFieldId: string, title: string) => void;
+
+  // ── Validation CRUD ──
+  addFieldValidator: (tabId: string, sectionId: string, fieldId: string, validator: Omit<FieldValidator, 'id'>) => void;
+  updateFieldValidator: (tabId: string, sectionId: string, fieldId: string, validatorId: string, updates: Partial<FieldValidator>) => void;
+  removeFieldValidator: (tabId: string, sectionId: string, fieldId: string, validatorId: string) => void;
+
+  // ── Conditional Rules CRUD ──
+  addRule: (tabId: string, rule: Omit<FieldRule, 'id'>) => void;
+  updateRule: (tabId: string, ruleId: string, updates: Partial<FieldRule>) => void;
+  removeRule: (tabId: string, ruleId: string) => void;
+
+  // ── Data Source ──
+  updateFieldDataSource: (tabId: string, sectionId: string, fieldId: string, dataSource: DataSource | undefined) => void;
 
   // Action button actions
   addAction: (tabId: string, action: Omit<ActionButton, 'id'>) => void;
@@ -89,38 +123,50 @@ interface FormStore extends FormState {
   removeInfoBannerLine: (index: number) => void;
 
   getActiveTab: () => Tab | undefined;
+  getSelectedField: () => { field: Field; tab: Tab; section: Section } | null;
+  getAllFields: () => { field: Field; tabId: string; sectionId: string }[];
 }
 
-const FIELD_LABELS: Record<FieldType, string> = {
-  text: 'Text Input',
-  number: 'Number Input',
-  textarea: 'Text Area',
-  select: 'Dropdown',
-  multiselect: 'Multi-Select',
-  date: 'Date Picker',
-  time: 'Time Picker',
-  radio: 'Radio Group',
-  checkbox: 'Checkbox',
-  toggle: 'Toggle Switch',
-  file: 'File Upload',
-  email: 'Email Input',
-  phone: 'Phone Input',
-  password: 'Password',
-  url: 'URL Input',
-  heading: 'Heading',
-  divider: 'Divider',
-  spacer: 'Spacer',
-  button: 'Button',
-};
+function getFieldLabel(fieldType: FieldType): string {
+  const entry = componentRegistry[fieldType];
+  return entry?.builderLabel ?? fieldType;
+}
 
 const OPTION_TYPES = new Set<FieldType>(['select', 'multiselect', 'radio', 'checkbox']);
 
+// ─── Helper: deep-update a field inside the tab tree ───
+function updateFieldInTabs(
+  tabs: Tab[],
+  tabId: string,
+  sectionId: string,
+  fieldId: string,
+  updater: (field: Field) => Field,
+): Tab[] {
+  return tabs.map((tab) => {
+    if (tab.id !== tabId) return tab;
+    return {
+      ...tab,
+      sections: tab.sections.map((sec) => {
+        if (sec.id !== sectionId) return sec;
+        return { ...sec, fields: sec.fields.map((f) => (f.id === fieldId ? updater(f) : f)) };
+      }),
+    };
+  });
+}
+
 export const useFormStore = create<FormStore>((set, get) => ({
   formName: 'Untitled Form',
+  serviceId: '',
   tabs: [defaultTab],
   activeTabId: defaultTab.id,
   applicantCard: defaultApplicantCard,
   infoBanner: defaultInfoBanner,
+  globalRules: [],
+
+  // ── Selection ──
+  selectedField: null,
+  selectField: (tabId, sectionId, fieldId) => set({ selectedField: { tabId, sectionId, fieldId } }),
+  clearSelection: () => set({ selectedField: null }),
 
   // Tab actions
   addTab: (name) => {
@@ -132,6 +178,7 @@ export const useFormStore = create<FormStore>((set, get) => ({
         { id: generateId(), label: 'Previous', type: 'button', variant: 'outline' },
         { id: generateId(), label: 'Save & Proceed', type: 'submit', variant: 'primary' },
       ],
+      rules: [],
     };
     set((state) => ({
       tabs: [...state.tabs, newTab],
@@ -155,6 +202,39 @@ export const useFormStore = create<FormStore>((set, get) => ({
   },
 
   setActiveTab: (tabId) => set({ activeTabId: tabId }),
+
+  reorderTabs: (fromIndex, toIndex) => {
+    set((state) => {
+      const tabs = [...state.tabs];
+      const [moved] = tabs.splice(fromIndex, 1);
+      tabs.splice(toIndex, 0, moved);
+      return { tabs };
+    });
+  },
+
+  duplicateTab: (tabId) => {
+    set((state) => {
+      const source = state.tabs.find((t) => t.id === tabId);
+      if (!source) return state;
+      const cloneField = (f: Field): Field => ({ ...f, id: generateId(), options: f.options ? [...f.options] : undefined });
+      const newTab: Tab = {
+        ...source,
+        id: generateId(),
+        name: `${source.name} (Copy)`,
+        sections: source.sections.map((s) => ({
+          ...s,
+          id: generateId(),
+          fields: s.fields.map(cloneField),
+        })),
+        actions: source.actions.map((a) => ({ ...a, id: generateId() })),
+        rules: source.rules.map((r) => ({ ...r, id: generateId() })),
+      };
+      const idx = state.tabs.findIndex((t) => t.id === tabId);
+      const tabs = [...state.tabs];
+      tabs.splice(idx + 1, 0, newTab);
+      return { tabs, activeTabId: newTab.id };
+    });
+  },
 
   // Section actions
   addSection: (tabId, sectionIndex, repeatable = false) => {
@@ -229,6 +309,30 @@ export const useFormStore = create<FormStore>((set, get) => ({
     }));
   },
 
+  updateSection: (tabId, sectionId, updates) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) => {
+        if (tab.id !== tabId) return tab;
+        return {
+          ...tab,
+          sections: tab.sections.map((s) => (s.id === sectionId ? { ...s, ...updates } : s)),
+        };
+      }),
+    }));
+  },
+
+  reorderSections: (tabId, fromIndex, toIndex) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) => {
+        if (tab.id !== tabId) return tab;
+        const sections = [...tab.sections];
+        const [moved] = sections.splice(fromIndex, 1);
+        sections.splice(toIndex, 0, moved);
+        return { ...tab, sections };
+      }),
+    }));
+  },
+
   // Field actions
   addField: (tabId, sectionId, fieldType, fieldIndex) => {
     const isLayoutOnly = fieldType === 'spacer' || fieldType === 'divider' || fieldType === 'heading';
@@ -240,15 +344,17 @@ export const useFormStore = create<FormStore>((set, get) => ({
 
     const colSpan: ColSpan = (fieldType === 'divider' || fieldType === 'heading') ? 12
       : fieldType === 'textarea' ? 8
-      : fieldType === 'file' ? 6
-      : 4;
+        : fieldType === 'file' ? 6
+          : (fieldType === 'address' || fieldType === 'bank-input' || fieldType === 'survey-subdivision'
+            || fieldType === 'email-otp' || fieldType === 'sms-otp') ? 12
+            : 4;
 
     const newField: Field = {
       id: generateId(),
       type: fieldType,
-      label: isLayoutOnly && fieldType !== 'heading' ? '' : FIELD_LABELS[fieldType],
+      label: isLayoutOnly && fieldType !== 'heading' ? '' : getFieldLabel(fieldType),
       colSpan,
-      placeholder: (isLayoutOnly || isButton) ? undefined : `Enter ${FIELD_LABELS[fieldType].toLowerCase()}...`,
+      placeholder: (isLayoutOnly || isButton) ? undefined : `Enter ${getFieldLabel(fieldType).toLowerCase()}...`,
       options: defaultOptions,
       buttonVariant: isButton ? 'outline' : undefined,
       buttonModal: isButton ? { enabled: false, title: 'Details', fields: [] } : undefined,
@@ -299,7 +405,15 @@ export const useFormStore = create<FormStore>((set, get) => ({
             if (section.id !== sectionId) return section;
             return {
               ...section,
-              fields: section.fields.map((f) => (f.id === fieldId ? { ...f, ...updates } : f)),
+              fields: section.fields.map((f) => {
+                if (f.id !== fieldId) return f;
+                const merged = { ...f, ...updates };
+                // Deep-merge typeConfig so partial updates don't wipe other keys
+                if (updates.typeConfig) {
+                  merged.typeConfig = { ...(f.typeConfig || {}), ...updates.typeConfig };
+                }
+                return merged;
+              }),
             };
           }),
         };
@@ -416,6 +530,57 @@ export const useFormStore = create<FormStore>((set, get) => ({
     }));
   },
 
+  reorderFields: (tabId, sectionId, fromIndex, toIndex) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) => {
+        if (tab.id !== tabId) return tab;
+        return {
+          ...tab,
+          sections: tab.sections.map((sec) => {
+            if (sec.id !== sectionId) return sec;
+            const fields = [...sec.fields];
+            const [moved] = fields.splice(fromIndex, 1);
+            fields.splice(toIndex, 0, moved);
+            return { ...sec, fields };
+          }),
+        };
+      }),
+    }));
+  },
+
+  moveFieldToSection: (fromTabId, fromSectionId, fieldId, toTabId, toSectionId, toIndex) => {
+    set((state) => {
+      let movedField: Field | undefined;
+      const tabs = state.tabs.map((tab) => {
+        if (tab.id !== fromTabId) return tab;
+        return {
+          ...tab,
+          sections: tab.sections.map((sec) => {
+            if (sec.id !== fromSectionId) return sec;
+            const field = sec.fields.find((f) => f.id === fieldId);
+            if (field) movedField = field;
+            return { ...sec, fields: sec.fields.filter((f) => f.id !== fieldId) };
+          }),
+        };
+      });
+      if (!movedField) return state;
+      return {
+        tabs: tabs.map((tab) => {
+          if (tab.id !== toTabId) return tab;
+          return {
+            ...tab,
+            sections: tab.sections.map((sec) => {
+              if (sec.id !== toSectionId) return sec;
+              const fields = [...sec.fields];
+              fields.splice(toIndex, 0, movedField!);
+              return { ...sec, fields };
+            }),
+          };
+        }),
+      };
+    });
+  },
+
   // Button modal actions
   toggleButtonModal: (tabId, sectionId, fieldId) => {
     set((state) => ({
@@ -442,9 +607,9 @@ export const useFormStore = create<FormStore>((set, get) => ({
     const newField: Field = {
       id: generateId(),
       type: fieldType,
-      label: FIELD_LABELS[fieldType] ?? fieldType,
+      label: getFieldLabel(fieldType),
       colSpan: 4,
-      placeholder: `Enter ${(FIELD_LABELS[fieldType] ?? fieldType).toLowerCase()}...`,
+      placeholder: `Enter ${getFieldLabel(fieldType).toLowerCase()}...`,
       options: OPTION_TYPES.has(fieldType)
         ? [{ label: 'Option 1', value: 'option1' }, { label: 'Option 2', value: 'option2' }]
         : undefined,
@@ -620,8 +785,104 @@ export const useFormStore = create<FormStore>((set, get) => ({
     }));
   },
 
+  // ── Validation CRUD ──
+  addFieldValidator: (tabId, sectionId, fieldId, validator) => {
+    set((state) => ({
+      tabs: updateFieldInTabs(state.tabs, tabId, sectionId, fieldId, (f) => ({
+        ...f,
+        validators: [...(f.validators || []), { ...validator, id: generateId() }],
+      })),
+    }));
+  },
+
+  updateFieldValidator: (tabId, sectionId, fieldId, validatorId, updates) => {
+    set((state) => ({
+      tabs: updateFieldInTabs(state.tabs, tabId, sectionId, fieldId, (f) => ({
+        ...f,
+        validators: f.validators?.map((v) => (v.id === validatorId ? { ...v, ...updates } : v)),
+      })),
+    }));
+  },
+
+  removeFieldValidator: (tabId, sectionId, fieldId, validatorId) => {
+    set((state) => ({
+      tabs: updateFieldInTabs(state.tabs, tabId, sectionId, fieldId, (f) => ({
+        ...f,
+        validators: f.validators?.filter((v) => v.id !== validatorId),
+      })),
+    }));
+  },
+
+  // ── Conditional Rules CRUD ──
+  addRule: (tabId, rule) => {
+    const newRule: FieldRule = { ...rule, id: generateId() };
+    set((state) => ({
+      tabs: state.tabs.map((tab) => {
+        if (tab.id !== tabId) return tab;
+        return { ...tab, rules: [...tab.rules, newRule] };
+      }),
+    }));
+  },
+
+  updateRule: (tabId, ruleId, updates) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) => {
+        if (tab.id !== tabId) return tab;
+        return {
+          ...tab,
+          rules: tab.rules.map((r) => (r.id === ruleId ? { ...r, ...updates } : r)),
+        };
+      }),
+    }));
+  },
+
+  removeRule: (tabId, ruleId) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) => {
+        if (tab.id !== tabId) return tab;
+        return { ...tab, rules: tab.rules.filter((r) => r.id !== ruleId) };
+      }),
+    }));
+  },
+
+  // ── Data Source ──
+  updateFieldDataSource: (tabId, sectionId, fieldId, dataSource) => {
+    set((state) => ({
+      tabs: updateFieldInTabs(state.tabs, tabId, sectionId, fieldId, (f) => ({
+        ...f,
+        dataSource,
+      })),
+    }));
+  },
+
   getActiveTab: () => {
     const state = get();
     return state.tabs.find((t) => t.id === state.activeTabId);
+  },
+
+  getSelectedField: () => {
+    const state = get();
+    if (!state.selectedField) return null;
+    const { tabId, sectionId, fieldId } = state.selectedField;
+    const tab = state.tabs.find((t) => t.id === tabId);
+    if (!tab) return null;
+    const section = tab.sections.find((s) => s.id === sectionId);
+    if (!section) return null;
+    const field = section.fields.find((f) => f.id === fieldId);
+    if (!field) return null;
+    return { field, tab, section };
+  },
+
+  getAllFields: () => {
+    const state = get();
+    const result: { field: Field; tabId: string; sectionId: string }[] = [];
+    for (const tab of state.tabs) {
+      for (const section of tab.sections) {
+        for (const field of section.fields) {
+          result.push({ field, tabId: tab.id, sectionId: section.id });
+        }
+      }
+    }
+    return result;
   },
 }));

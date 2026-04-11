@@ -1,3 +1,4 @@
+import React from 'react';
 import { useFormStore } from '../../store/formStore';
 import type { ActionButton } from '../../types/form';
 import { Plus, X } from 'lucide-react';
@@ -7,22 +8,32 @@ interface ActionsBarProps {
   actions: ActionButton[];
 }
 
-const VARIANT_STYLES: Record<string, string> = {
-  primary: 'bg-red-500 text-white hover:bg-red-600 border-red-500',
-  secondary: 'bg-gray-700 text-white hover:bg-gray-800 border-gray-700',
-  outline: 'bg-white text-red-500 border-red-400 hover:bg-red-50',
+const VARIANT_INLINE: Record<string, React.CSSProperties> = {
+  primary: {
+    background: 'linear-gradient(108deg, #ff4d4f -1.95%, #e23739 102.59%)',
+    color: '#fff', border: 'none', borderRadius: 30, padding: '6px 24px',
+    fontSize: 13, fontWeight: 600, cursor: 'default', minWidth: 80,
+  },
+  secondary: {
+    background: '#595959',
+    color: '#fff', border: 'none', borderRadius: 30, padding: '6px 24px',
+    fontSize: 13, fontWeight: 600, cursor: 'default', minWidth: 80,
+  },
+  outline: {
+    background: '#fff',
+    color: '#f5222d', border: '1px solid #f5222d', borderRadius: 30, padding: '6px 24px',
+    fontSize: 13, fontWeight: 600, cursor: 'default', minWidth: 80,
+  },
 };
 
 export function ActionsBar({ tabId, actions }: ActionsBarProps) {
   const { addAction, removeAction, updateAction } = useFormStore();
 
   return (
-    <div className="flex items-center justify-center gap-3 py-6">
+    <div className="flex items-center justify-end gap-3 py-6">
       {actions.map((action) => (
         <div key={action.id} className="group/action relative">
-          <div
-            className={`px-6 py-2.5 rounded border text-sm font-medium transition-colors cursor-default ${VARIANT_STYLES[action.variant]}`}
-          >
+          <div style={VARIANT_INLINE[action.variant] ?? VARIANT_INLINE.outline}>
             <input
               type="text"
               value={action.label}
@@ -54,7 +65,8 @@ export function ActionsBar({ tabId, actions }: ActionsBarProps) {
 
       <button
         onClick={() => addAction(tabId, { label: 'Button', type: 'button', variant: 'outline' })}
-        className="flex items-center gap-1.5 px-4 py-2.5 border border-dashed border-gray-300 rounded text-xs text-gray-400 hover:text-red-500 hover:border-red-300 transition-colors"
+        className="flex items-center gap-1.5 px-4 py-2.5 border border-dashed border-gray-300 text-xs text-gray-400 hover:text-red-500 hover:border-red-300 transition-colors"
+        style={{ borderRadius: 30 }}
       >
         <Plus size={12} />
         Add Action

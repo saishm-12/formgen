@@ -1,8 +1,32 @@
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
+
+/* ─── GEL Design Tokens ───────────────────────────────────── */
+:root {
+  --gel-primary: #f5222d;
+  --gel-primary-hover: #cf1322;
+  --gel-primary-light: #fff1f0;
+  --gel-primary-border: #ffa39e;
+  --gel-gradient: linear-gradient(108deg, #ff4d4f -1.95%, #e23739 102.59%);
+  --gel-gradient-h: linear-gradient(90deg, #ff4d4f, #e23739);
+  --gel-border: #d9d9d9;
+  --gel-border-radius: 6px;
+  --gel-btn-radius: 30px;
+  --gel-focus-shadow: 0 0 14px 0 rgba(255, 0, 0, 0.25);
+  --gel-text: rgba(0, 0, 0, 0.85);
+  --gel-text-secondary: #6b7280;
+  --gel-bg: #f5f5f5;
+  --gel-success: #52c41a;
+  --gel-warning: #faad14;
+  --gel-error: #ff4d4f;
+  --gel-info: #1677ff;
+}
 
 body {
   margin: 0;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Montserrat', 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  color: var(--gel-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: #f8f9fb;
@@ -10,4 +34,500 @@ body {
 
 #root {
   min-height: 100vh;
+}
+
+/* ─── GEL Form Field Base ─────────────────────────────────── */
+.gel-form-item {
+  margin-bottom: 16px;
+}
+
+.gel-label {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--gel-text);
+  margin-bottom: 4px;
+  line-height: 1.5;
+}
+
+.astrikspan {
+  color: var(--gel-primary);
+  margin-right: 4px;
+  font-weight: 600;
+}
+
+.gel-input {
+  width: 100%;
+  padding: 4px 11px;
+  height: 32px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--gel-text);
+  background: #ffffff;
+  border: 1px solid var(--gel-border);
+  border-radius: var(--gel-border-radius);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+}
+
+.gel-input:focus {
+  border-color: var(--gel-primary-border);
+  box-shadow: var(--gel-focus-shadow);
+}
+
+.gel-input:disabled {
+  background: #f5f5f5;
+  color: rgba(0, 0, 0, 0.25);
+  cursor: not-allowed;
+  border-color: var(--gel-border);
+}
+
+.gel-input.error {
+  border-color: var(--gel-error);
+  box-shadow: 0 0 8px 0 rgba(255, 77, 79, 0.2);
+}
+
+.gel-select {
+  width: 100%;
+  padding: 4px 28px 4px 11px;
+  height: 32px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--gel-text);
+  background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23999' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border: 1px solid var(--gel-border);
+  border-radius: var(--gel-border-radius);
+  appearance: none;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+}
+
+.gel-select:focus {
+  border-color: var(--gel-primary-border);
+  box-shadow: var(--gel-focus-shadow);
+}
+
+.gel-select:disabled {
+  background-color: #f5f5f5;
+  color: rgba(0, 0, 0, 0.25);
+  cursor: not-allowed;
+}
+
+.gel-textarea {
+  width: 100%;
+  padding: 5px 11px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--gel-text);
+  background: #ffffff;
+  border: 1px solid var(--gel-border);
+  border-radius: var(--gel-border-radius);
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+}
+
+.gel-textarea:focus {
+  border-color: var(--gel-primary-border);
+  box-shadow: var(--gel-focus-shadow);
+}
+
+.gel-error-msg {
+  color: var(--gel-error);
+  font-size: 12px;
+  margin-top: 2px;
+  line-height: 1.5;
+}
+
+.gel-help-text {
+  color: var(--gel-text-secondary);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+/* ─── Addon (unit) ────────────────────────────────────────── */
+.gel-addon-wrap {
+  display: flex;
+  align-items: stretch;
+}
+
+.gel-addon {
+  background: #f0f0f0;
+  border: 1px solid var(--gel-border);
+  border-radius: 0 var(--gel-border-radius) var(--gel-border-radius) 0;
+  border-left: none;
+  font-weight: 500;
+  font-size: 14px;
+  padding: 0 12px;
+  min-width: 45px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.gel-addon-left {
+  background: #f0f0f0;
+  border: 1px solid var(--gel-border);
+  border-radius: var(--gel-border-radius) 0 0 var(--gel-border-radius);
+  border-right: none;
+  font-weight: 500;
+  font-size: 14px;
+  padding: 0 12px;
+  min-width: 45px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.gel-addon-wrap .gel-input {
+  border-radius: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.gel-addon-wrap .gel-input:first-child {
+  border-radius: var(--gel-border-radius) 0 0 var(--gel-border-radius);
+}
+
+.gel-addon-wrap .gel-input:last-child {
+  border-radius: 0 var(--gel-border-radius) var(--gel-border-radius) 0;
+}
+
+/* ─── Button ──────────────────────────────────────────────── */
+.gel-btn {
+  height: 30px;
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 500;
+  font-family: inherit;
+  border-radius: var(--gel-btn-radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.gel-btn-primary {
+  background: var(--gel-gradient);
+  color: #fff;
+  border-color: var(--gel-primary);
+}
+
+.gel-btn-primary:hover:not(:disabled) {
+  background: var(--gel-gradient-h);
+  box-shadow: 0 2px 8px rgba(245, 34, 45, 0.35);
+}
+
+.gel-btn-default {
+  background: #fff;
+  color: var(--gel-primary);
+  border-color: var(--gel-primary);
+}
+
+.gel-btn-default:hover:not(:disabled) {
+  background: var(--gel-primary-light);
+}
+
+.gel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ─── Radio button (clubbed / button-style) ───────────────── */
+.gel-radio-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border: 1px solid var(--gel-border);
+  border-radius: var(--gel-border-radius);
+  overflow: hidden;
+  width: fit-content;
+}
+
+.gel-radio-btn {
+  padding: 4px 14px;
+  height: 32px;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  border-right: 1px solid var(--gel-border);
+  background: #fff;
+  color: var(--gel-text);
+  transition: background 0.15s, color 0.15s;
+}
+
+.gel-radio-btn:last-child {
+  border-right: none;
+}
+
+.gel-radio-btn.active {
+  background: var(--gel-primary);
+  color: #fff;
+}
+
+/* ─── Alert Banners (NoteLabel, WarningLabel etc.) ─────────── */
+.gel-alert {
+  padding: 8px 12px;
+  border-radius: var(--gel-border-radius);
+  font-size: 14px;
+  margin: 8px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.gel-alert-icon {
+  font-size: 16px;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.gel-alert-info {
+  background: #e6f4ff;
+  border: 1px solid #91caff;
+  color: #003eb3;
+}
+
+.gel-alert-warning {
+  background: #fffbe6;
+  border: 1px solid #ffe58f;
+  color: #7c4a00;
+}
+
+.gel-alert-error {
+  background: #fff2f0;
+  border: 1px solid #ffccc7;
+  color: #a8071a;
+}
+
+.gel-alert-success {
+  background: #f6ffed;
+  border: 1px solid #b7eb8f;
+  color: #135200;
+}
+
+/* ─── HeaderDivider ───────────────────────────────────────── */
+.gel-divider-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 10px 0;
+}
+
+.gel-divider-left {
+  display: flex;
+  align-items: center;
+}
+
+.gel-divider-title {
+  border-left: 4px solid #e11d48;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+  padding-left: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.gel-divider-line {
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #e11d48, #fda4af, transparent);
+}
+
+/* ─── CollapsiblePanel ────────────────────────────────────── */
+.gel-collapse-panel {
+  background: #eaf2ff;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.gel-collapse-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  cursor: pointer;
+  background: #eaf2ff;
+  font-weight: 700;
+  color: #000;
+  user-select: none;
+}
+
+.gel-collapse-panel-body {
+  padding: 12px 16px;
+  background: #fff;
+}
+
+/* ─── CollapsibleSection ──────────────────────────────────── */
+.gel-collapse-section {
+  background: #f5f9ff;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.gel-collapse-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.gel-collapse-section-title {
+  font-weight: 600;
+  font-size: 15px;
+  color: #1f2937;
+}
+
+.gel-collapse-section-body {
+  background: #ffffff;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  padding: 12px 16px;
+  margin: 0 8px 8px 8px;
+}
+
+/* ─── LegendLeftPanel ─────────────────────────────────────── */
+.gel-legend-panel {
+  position: relative;
+  border: 2px solid rgba(245, 34, 45, 0.8);
+  border-radius: 8px;
+  padding: 23px 22px 12px;
+  margin-top: 14px;
+}
+
+.gel-legend-panel-title {
+  position: absolute;
+  top: 0;
+  left: 20px;
+  transform: translateY(-50%);
+  background: var(--gel-primary);
+  color: white;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+/* ─── OTP boxes ───────────────────────────────────────────── */
+.gel-otp-wrap {
+  display: flex;
+  gap: 8px;
+}
+
+.gel-otp-box {
+  width: 36px;
+  height: 40px;
+  border: 1px solid var(--gel-border);
+  border-radius: var(--gel-border-radius);
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.gel-otp-box:focus {
+  border-color: var(--gel-primary-border);
+  box-shadow: var(--gel-focus-shadow);
+}
+
+/* ─── Toggle / Switch ─────────────────────────────────────── */
+.gel-switch {
+  position: relative;
+  width: 44px;
+  height: 22px;
+  border-radius: 11px;
+  background: #ccc;
+  cursor: pointer;
+  transition: background 0.2s;
+  border: none;
+  outline: none;
+}
+
+.gel-switch.on {
+  background: var(--gel-primary);
+}
+
+.gel-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s;
+}
+
+.gel-switch.on .gel-switch-thumb {
+  transform: translateX(22px);
+}
+
+/* ─── File Upload ─────────────────────────────────────────── */
+.gel-upload-area {
+  border: 1px dashed var(--gel-border);
+  border-radius: var(--gel-border-radius);
+  padding: 16px;
+  text-align: center;
+  background: #fafafa;
+  transition: border-color 0.2s;
+  cursor: pointer;
+}
+
+.gel-upload-area:hover {
+  border-color: var(--gel-primary);
+}
+
+.gel-upload-btn-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ─── InfoPanel / Card ────────────────────────────────────── */
+.gel-info-card {
+  background: #fff;
+  border: 1px solid var(--gel-border);
+  border-radius: 8px;
+  padding: 16px;
+  word-wrap: break-word;
+}
+
+/* ─── DeclarationCheckbox ────────────────────────────────── */
+.gel-declaration-wrap {
+  margin-bottom: 4px;
+}
+
+.gel-declaration-cb {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+.gel-declaration-text {
+  text-align: justify;
+  line-height: 1.6;
+  font-size: 14px;
+  color: var(--gel-text);
+  flex: 1;
 }
