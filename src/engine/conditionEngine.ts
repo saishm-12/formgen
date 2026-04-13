@@ -38,7 +38,7 @@ export function evaluateRules(
       ? `section:${rule.targetSectionId}`
       : rule.targetActionId
         ? `action:${rule.targetActionId}`
-        : (fieldIdToCode[rule.targetFieldId] ?? rule.targetFieldId);
+        : (rule.targetFieldId ? (fieldIdToCode[rule.targetFieldId] ?? rule.targetFieldId) : undefined);
 
     if (!targetCode) continue;
 
