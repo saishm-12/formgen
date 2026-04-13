@@ -225,8 +225,8 @@ export function FieldRenderer({ field, tabId, sectionId, index, onInsertAt }: Fi
       case 'amount':
       case 'unit':
       case 'integer':
-        fields.push(numRow('Min Value', 'minValue', ''));
-        fields.push(numRow('Max Value', 'maxValue', ''));
+        fields.push(numRow('Min Value', 'min', ''));
+        fields.push(numRow('Max Value', 'max', ''));
         fields.push(numRow('Precision', 'precision', '0'));
         fields.push(checkRow('Allow Zero', 'allowZero', false));
         fields.push(checkRow('Comma Format', 'commaFormat', false));
@@ -345,7 +345,6 @@ export function FieldRenderer({ field, tabId, sectionId, index, onInsertAt }: Fi
 
       case 'select':
         fields.push(checkRow('Allow Clear (×)', 'allowClear', true));
-        fields.push(textRow('Placeholder', 'placeholder' as keyof TypeConfig, ''));
         break;
 
       // ── DOB ──
@@ -505,8 +504,8 @@ export function FieldRenderer({ field, tabId, sectionId, index, onInsertAt }: Fi
               <button
                 onClick={() => setShowModalConfig(true)}
                 className={`flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded border shadow-sm ${modal.enabled
-                    ? 'bg-purple-50 border-purple-300 text-purple-600'
-                    : 'bg-white border-gray-200 text-gray-500 hover:border-purple-300 hover:text-purple-500'
+                  ? 'bg-purple-50 border-purple-300 text-purple-600'
+                  : 'bg-white border-gray-200 text-gray-500 hover:border-purple-300 hover:text-purple-500'
                   }`}
               >
                 <Settings size={9} />
@@ -553,7 +552,7 @@ export function FieldRenderer({ field, tabId, sectionId, index, onInsertAt }: Fi
         return (
           <input
             type={field.type === 'phone' ? 'tel' : field.type}
-            placeholder={field.placeholder}
+            placeholder={field.placeholder || `Enter ${field.label}`}
             className="gel-input"
             disabled
           />
@@ -564,7 +563,7 @@ export function FieldRenderer({ field, tabId, sectionId, index, onInsertAt }: Fi
           <div className="gel-addon-wrap">
             <input
               type="number"
-              placeholder={field.placeholder}
+              placeholder={field.placeholder || `Enter ${field.label}`}
               className="gel-input"
               style={{ borderRadius: field.unit ? '6px 0 0 6px' : '6px' }}
               disabled
@@ -577,20 +576,20 @@ export function FieldRenderer({ field, tabId, sectionId, index, onInsertAt }: Fi
 
       case 'textarea':
         return (
-          <textarea placeholder={field.placeholder} rows={3} className="gel-textarea" disabled />
+          <textarea placeholder={field.placeholder || `Enter ${field.label}`} rows={3} className="gel-textarea" disabled />
         );
 
       case 'select':
         return (
           <select className="gel-select" disabled>
-            <option>{field.placeholder || 'Select...'}</option>
+            <option>{field.placeholder || `Select ${field.label}`}</option>
           </select>
         );
 
       case 'multiselect':
         return (
           <select className="gel-select" multiple disabled>
-            <option>{field.placeholder || 'Select multiple...'}</option>
+            <option>{field.placeholder || `Select ${field.label}`}</option>
           </select>
         );
 
@@ -1148,11 +1147,10 @@ export function FieldRenderer({ field, tabId, sectionId, index, onInsertAt }: Fi
     <div
       ref={setNodeRef}
       style={{ ...sortableStyle, gridColumn: `span ${field.colSpan}` }}
-      className={`group/field relative cursor-pointer rounded-md transition-all ${
-        isSelected
+      className={`group/field relative cursor-pointer rounded-md transition-all ${isSelected
           ? 'ring-2 ring-blue-500 ring-offset-1 bg-blue-50/30'
           : 'hover:ring-1 hover:ring-gray-300 hover:ring-offset-1'
-      }`}
+        }`}
       onClick={handleSelect}
     >
       {/* Drag handle */}

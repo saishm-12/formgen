@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   DndContext, closestCenter, PointerSensor, useSensor, useSensors,
   type DragEndEvent,
@@ -7,6 +7,7 @@ import {
   SortableContext, verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useFormStore } from '../../store/formStore';
+import { useUndoStore } from '../../store/undoStore';
 import { TabManager } from '../TabManager/TabManager';
 import { SectionContainer } from '../SectionContainer/SectionContainer';
 import { ActionsBar } from '../Actions/ActionsBar';
@@ -18,18 +19,37 @@ import { JsonPreviewPanel } from './JsonPreviewPanel';
 import { PropertyPanel } from '../PropertyPanel/PropertyPanel';
 import { FormRenderer } from '../../renderer/FormRenderer';
 import type { InsertPosition } from '../../types/form';
-import { Code2, Eye, UserCircle, Info, FileText, PanelRightOpen, Maximize2, X } from 'lucide-react';
+import { Code2, Eye, UserCircle, Info, FileText, PanelRightOpen, Maximize2, X, LayoutTemplate, Undo2, Redo2, HelpCircle } from 'lucide-react';
+import { FOR6701_TEMPLATE } from '../../templates/for6701';
 
 export function FormBuilder() {
   const {
-    tabs, activeTabId, formName, setFormName,
-    addSection, addAction,
+    tabs, activeTabId, formName, setFormName, serviceId, setServiceId,
+    addSection, addAction, loadFormState,
     applicantCard, toggleApplicantCard,
     infoBanner, toggleInfoBanner,
     selectedField, clearSelection,
     reorderSections,
   } = useFormStore();
+  const { undo, redo, canUndo, canRedo } = useUndoStore();
   const activeTab = tabs.find((t) => t.id === activeTabId);
+
+  // Keyboard shortcuts: Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y)
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if (
+        (e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))
+      ) {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [undo, redo]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [insertPosition, setInsertPosition] = useState<InsertPosition>({
@@ -37,6 +57,7 @@ export function FormBuilder() {
   });
   const [showJsonPanel, setShowJsonPanel] = useState(false);
   const [showFullPreview, setShowFullPreview] = useState(false);
+  const [showTemplateMenu, setShowTemplateMenu] = useState(false);
 
   // DnD sensors — require 5px movement to start drag (avoids accidental drags)
   const sensors = useSensors(
@@ -104,14 +125,22 @@ export function FormBuilder() {
             className="text-lg font-semibold text-gray-900 bg-transparent border-none outline-none hover:text-red-600 focus:text-red-600 min-w-[200px]"
             placeholder="Form name"
           />
+          <span className="text-gray-300">|</span>
+          <input
+            type="text"
+            value={serviceId}
+            onChange={(e) => setServiceId(e.target.value)}
+            className="text-sm text-gray-500 bg-transparent border-none outline-none hover:text-red-600 focus:text-red-600 w-[120px] font-mono"
+            placeholder="Service ID"
+          />
         </div>
 
         <div className="flex items-center gap-2">
           <button
             onClick={toggleInfoBanner}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${infoBanner.enabled
-                ? 'bg-amber-50 text-amber-600 border border-amber-200'
-                : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+              ? 'bg-amber-50 text-amber-600 border border-amber-200'
+              : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
               }`}
           >
             <Info size={14} />
@@ -121,8 +150,8 @@ export function FormBuilder() {
           <button
             onClick={toggleApplicantCard}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${applicantCard.enabled
-                ? 'bg-blue-50 text-blue-600 border border-blue-200'
-                : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+              ? 'bg-blue-50 text-blue-600 border border-blue-200'
+              : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
               }`}
           >
             <UserCircle size={14} />
@@ -131,6 +160,61 @@ export function FormBuilder() {
 
           <div className="w-px h-6 bg-gray-200 mx-1" />
 
+          {/* Undo / Redo */}
+          <button
+            onClick={undo}
+            disabled={!canUndo}
+            title="Undo (Ctrl+Z)"
+            className={`p-2 rounded-lg transition-colors ${canUndo ? 'text-gray-600 hover:bg-gray-200' : 'text-gray-300 cursor-not-allowed'}`}
+          >
+            <Undo2 size={15} />
+          </button>
+          <button
+            onClick={redo}
+            disabled={!canRedo}
+            title="Redo (Ctrl+Shift+Z)"
+            className={`p-2 rounded-lg transition-colors ${canRedo ? 'text-gray-600 hover:bg-gray-200' : 'text-gray-300 cursor-not-allowed'}`}
+          >
+            <Redo2 size={15} />
+          </button>
+
+          <div className="w-px h-6 bg-gray-200 mx-1" />
+
+          {/* Templates dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => setShowTemplateMenu((v) => !v)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors bg-gray-100 text-gray-600 hover:bg-gray-200"
+            >
+              <LayoutTemplate size={14} />
+              Templates
+            </button>
+            {showTemplateMenu && (
+              <>
+                {/* Backdrop */}
+                <div
+                  className="fixed inset-0 z-10"
+                  onClick={() => setShowTemplateMenu(false)}
+                />
+                <div className="absolute right-0 top-full mt-1 z-20 bg-white border border-gray-200 rounded-lg shadow-lg py-1 min-w-[260px]">
+                  <div className="px-3 py-1.5 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
+                    Pre-built templates
+                  </div>
+                  <button
+                    className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 flex flex-col gap-0.5"
+                    onClick={() => {
+                      loadFormState(FOR6701_TEMPLATE);
+                      setShowTemplateMenu(false);
+                    }}
+                  >
+                    <span className="font-medium">FOR6701 — Tree Felling</span>
+                    <span className="text-xs text-gray-400">Form C · 2 tabs · 7 sections · 25 fields</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
           {/* Property Panel indicator */}
           {selectedField && (
             <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-blue-50 text-blue-600 border border-blue-200">
@@ -138,6 +222,15 @@ export function FormBuilder() {
               Properties
             </div>
           )}
+
+          <button
+            onClick={() => window.open('/user-manual.html', '_blank')}
+            title="User Manual"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors bg-gray-100 text-gray-500 hover:bg-gray-200"
+          >
+            <HelpCircle size={14} />
+            Help
+          </button>
 
           <button
             onClick={() => setShowFullPreview(true)}
@@ -150,8 +243,8 @@ export function FormBuilder() {
           <button
             onClick={() => setShowJsonPanel(!showJsonPanel)}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium transition-colors ${showJsonPanel
-                ? 'bg-gray-900 text-white'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              ? 'bg-gray-900 text-white'
+              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
           >
             {showJsonPanel ? <Eye size={14} /> : <Code2 size={14} />}
@@ -161,7 +254,7 @@ export function FormBuilder() {
       </header>
 
       {/* ========= MAIN CONTENT ========= */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Canvas area */}
         <div className="flex-1 overflow-y-auto" onClick={handleCanvasClick}>
           <div className="max-w-6xl mx-auto px-8 py-6 space-y-4">

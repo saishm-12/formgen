@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FormGen — User Manual</title>
+  <style>
+    :root {
+      --red: #e11d48;
+      --red-light: #fff1f2;
+      --red-border: #fecdd3;
+      --blue: #1d4ed8;
+      --blue-light: #eff6ff;
+      --blue-border: #bfdbfe;
+      --gray-50: #f9fafb;
+      --gray-100: #f3f4f6;
+      --gray-200: #e5e7eb;
+      --gray-300: #d1d5db;
+      --gray-500: #6b7280;
+      --gray-600: #4b5563;
+      --gray-700: #374151;
+      --gray-900: #111827;
+      --sidebar-width: 280px;
+      --header-height: 56px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      color: var(--gray-700);
+      background: var(--gray-50);
+      line-height: 1.6;
+    }
+
+    /* ── Top bar ── */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--header-height);
+      background: white; border-bottom: 1px solid var(--gray-200);
+      display: flex; align-items: center; gap: 14px;
+      padding: 0 24px; z-index: 100; box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .topbar-logo {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-weight: 800; font-size: 14px; flex-shrink: 0;
+    }
+    .topbar h1 { font-size: 16px; font-weight: 700; color: var(--gray-900); }
+    .topbar-sub { font-size: 12px; color: var(--gray-500); margin-left: 4px; }
+    .topbar-badge {
+      margin-left: auto; background: var(--red-light);
+      color: var(--red); font-size: 11px; font-weight: 600;
+      padding: 2px 10px; border-radius: 99px; border: 1px solid var(--red-border);
+    }
+
+    /* ── Layout ── */
+    .layout { display: flex; margin-top: var(--header-height); min-height: calc(100vh - var(--header-height)); }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: var(--sidebar-width); flex-shrink: 0;
+      background: white; border-right: 1px solid var(--gray-200);
+      position: sticky; top: var(--header-height); height: calc(100vh - var(--header-height));
+      overflow-y: auto; padding: 16px 0;
+    }
+    .sidebar-group-label {
+      font-size: 10px; font-weight: 700; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--gray-500);
+      padding: 12px 20px 4px;
+    }
+    .sidebar a {
+      display: block; padding: 7px 20px;
+      color: var(--gray-600); text-decoration: none;
+      font-size: 13px; border-left: 3px solid transparent;
+      transition: all .15s;
+    }
+    .sidebar a:hover { background: var(--gray-50); color: var(--gray-900); }
+    .sidebar a.active { color: var(--red); border-left-color: var(--red); background: var(--red-light); font-weight: 600; }
+
+    /* ── Content ── */
+    .content {
+      flex: 1; min-width: 0;
+      padding: 40px 56px 80px;
+      max-width: 900px;
+    }
+
+    /* ── Typography ── */
+    h2 {
+      font-size: 22px; font-weight: 700; color: var(--gray-900);
+      margin-bottom: 6px; padding-top: 8px;
+    }
+    h3 {
+      font-size: 16px; font-weight: 700; color: var(--gray-900);
+      margin: 28px 0 10px;
+      padding-bottom: 6px; border-bottom: 2px solid var(--gray-200);
+    }
+    h4 {
+      font-size: 13px; font-weight: 700; color: var(--gray-900);
+      margin: 20px 0 8px; text-transform: uppercase; letter-spacing: .05em;
+    }
+    p { margin-bottom: 12px; }
+    ul, ol { padding-left: 20px; margin-bottom: 12px; }
+    li { margin-bottom: 5px; }
+
+    .section-intro {
+      font-size: 14px; color: var(--gray-500);
+      border-bottom: 1px solid var(--gray-200);
+      padding-bottom: 16px; margin-bottom: 24px;
+    }
+
+    /* ── Callout boxes ── */
+    .callout {
+      border-radius: 8px; padding: 14px 18px;
+      margin: 16px 0; font-size: 13px;
+    }
+    .callout.tip  { background: #f0fdf4; border: 1px solid #86efac; }
+    .callout.note { background: var(--blue-light); border: 1px solid var(--blue-border); }
+    .callout.warn { background: #fffbeb; border: 1px solid #fcd34d; }
+    .callout strong { display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+    .callout.tip  strong { color: #166534; }
+    .callout.note strong { color: #1e40af; }
+    .callout.warn strong { color: #92400e; }
+
+    /* ── Code / KBD ── */
+    code {
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      font-size: 12.5px; background: var(--gray-100);
+      border: 1px solid var(--gray-200); border-radius: 4px;
+      padding: 1px 5px; color: #be123c;
+    }
+    kbd {
+      background: var(--gray-900); color: white;
+      font-family: 'SFMono-Regular', Consolas, monospace;
+      font-size: 11px; border-radius: 4px; padding: 2px 7px;
+    }
+
+    /* ── Tables ── */
+    .table-wrap { overflow-x: auto; margin: 14px 0 24px; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    thead th {
+      background: var(--gray-50); text-align: left;
+      padding: 9px 14px; border-bottom: 2px solid var(--gray-200);
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .05em; color: var(--gray-500);
+    }
+    tbody td { padding: 9px 14px; border-bottom: 1px solid var(--gray-100); vertical-align: top; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    /* ── Field category chips ── */
+    .chip {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      border-radius: 99px; padding: 2px 9px; margin: 2px;
+    }
+    .chip.input    { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .chip.selection{ background: #fdf4ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+    .chip.date     { background: #f0fdf4; color: #166534; border: 1px solid #86efac; }
+    .chip.upload   { background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; }
+    .chip.preset   { background: #fef9c3; color: #854d0e; border: 1px solid #fde68a; }
+    .chip.layout   { background: var(--gray-100); color: var(--gray-600); border: 1px solid var(--gray-200); }
+    .chip.special  { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+    .chip.display  { background: #f0f9ff; color: #075985; border: 1px solid #bae6fd; }
+
+    /* ── Step blocks ── */
+    .steps { counter-reset: step; margin: 14px 0; }
+    .step  { display: flex; gap: 14px; margin-bottom: 14px; align-items: flex-start; }
+    .step-num {
+      counter-increment: step;
+      min-width: 28px; height: 28px; border-radius: 50%;
+      background: var(--red); color: white;
+      font-weight: 700; font-size: 13px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .step-num::after { content: counter(step); }
+    .step-body { padding-top: 4px; }
+    .step-body strong { display: block; margin-bottom: 3px; }
+
+    /* ── Page anchor offset ── */
+    .anchor { scroll-margin-top: calc(var(--header-height) + 20px); }
+
+    /* ── TOC top section separator ── */
+    .section-sep { height: 1px; background: var(--gray-200); margin: 8px 0; }
+
+    @media (max-width: 760px) {
+      .sidebar { display: none; }
+      .content { padding: 24px 20px 60px; }
+    }
+
+    /* Print */
+    @media print {
+      .sidebar, .topbar { display: none; }
+      .content { padding: 0; }
+      .layout { margin-top: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ─── Top Bar ─── -->
+<div class="topbar">
+  <div class="topbar-logo">FG</div>
+  <h1>FormGen</h1>
+  <span class="topbar-sub">User Manual</span>
+  <span class="topbar-badge">v1.0</span>
+</div>
+
+<!-- ─── Layout ─── -->
+<div class="layout">
+
+  <!-- ─── Sidebar ─── -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-group-label">Getting Started</div>
+    <a href="#overview">Overview</a>
+    <a href="#interface">Interface Layout</a>
+    <a href="#quickstart">Quick Start</a>
+
+    <div class="section-sep"></div>
+    <div class="sidebar-group-label">Form Structure</div>
+    <a href="#form-name">Form Name &amp; Service ID</a>
+    <a href="#tabs">Tabs (Pages)</a>
+    <a href="#sections">Sections</a>
+    <a href="#fields">Fields</a>
+    <a href="#actions">Action Buttons</a>
+
+    <div class="section-sep"></div>
+    <div class="sidebar-group-label">Field Reference</div>
+    <a href="#cat-input">Input Fields</a>
+    <a href="#cat-selection">Selection Fields</a>
+    <a href="#cat-date">Date &amp; Time Fields</a>
+    <a href="#cat-upload">Upload Fields</a>
+    <a href="#cat-preset">Preset / Gov-ID Fields</a>
+    <a href="#cat-layout">Layout &amp; Display</a>
+    <a href="#cat-special">Special Fields</a>
+
+    <div class="section-sep"></div>
+    <div class="sidebar-group-label">Field Properties</div>
+    <a href="#common-props">Common Properties</a>
+    <a href="#typeconfig">Type Config Options</a>
+    <a href="#datasource">Data Sources</a>
+    <a href="#validators">Validators</a>
+
+    <div class="section-sep"></div>
+    <div class="sidebar-group-label">Conditional Logic</div>
+    <a href="#rules-overview">Rules Overview</a>
+    <a href="#conditions">Conditions</a>
+    <a href="#rule-actions">Rule Actions</a>
+    <a href="#rule-targets">Rule Targets</a>
+
+    <div class="section-sep"></div>
+    <div class="sidebar-group-label">Advanced Features</div>
+    <a href="#repeater">Repeater Sections</a>
+    <a href="#applicant-card">Applicant Card</a>
+    <a href="#info-banner">Info Banner</a>
+    <a href="#templates">Templates</a>
+    <a href="#undo-redo">Undo / Redo</a>
+    <a href="#preview">Preview Mode</a>
+    <a href="#output">Code Output</a>
+
+    <div class="section-sep"></div>
+    <div class="sidebar-group-label">Reference</div>
+    <a href="#operators">Condition Operators</a>
+    <a href="#validator-types">Validator Types</a>
+    <a href="#shortcuts">Keyboard Shortcuts</a>
+  </nav>
+
+  <!-- ─── Main Content ─── -->
+  <main class="content">
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- OVERVIEW -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="overview" class="anchor">
+      <h2>FormGen — Overview</h2>
+      <p class="section-intro">
+        FormGen is a visual drag-and-drop form builder for the <strong>Goa Online Services</strong> platform (GEL). It lets you design multi-tab, multi-section government service forms, configure conditional logic, validations, and repeater tables, then export ready-to-use React JSX code that plugs directly into the GEL front-end framework.
+      </p>
+
+      <h3>What FormGen Does</h3>
+      <ul>
+        <li>Build complex multi-page government forms without writing code.</li>
+        <li>Preview the live form with real field interactions inside the builder.</li>
+        <li>Configure <strong>conditional rules</strong> — show/hide fields, sections, or buttons based on other field values.</li>
+        <li>Add <strong>validators</strong> — required, regex, length, range, and government-ID patterns (PAN, Aadhaar, etc.).</li>
+        <li>Model <strong>Repeater sections</strong> (grids with add/edit/delete modals).</li>
+        <li>Generate production-ready GEL React JSX at the click of a button.</li>
+      </ul>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- INTERFACE -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="interface" class="anchor">
+      <h2>Interface Layout</h2>
+      <p class="section-intro">The builder is divided into four persistent zones.</p>
+
+      <h3>Top Header Bar</h3>
+      <ul>
+        <li><strong>Form Name input</strong> — click the form name at top-left to rename the form inline.</li>
+        <li><strong>Info Banner button</strong> — toggle the GEL instructions banner above the form.</li>
+        <li><strong>Applicant Card button</strong> — toggle the citizen profile card at the top of the form.</li>
+        <li><strong>Undo / Redo buttons</strong> — step backwards or forwards through every change (also <kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Shift+Z</kbd>).</li>
+        <li><strong>Templates dropdown</strong> — load a pre-built form template.</li>
+        <li><strong>Preview button</strong> — open a full-screen live preview.</li>
+        <li><strong>View Output / Hide Output</strong> — toggle the editable React JSX code panel on the right.</li>
+        <li><strong>Help button</strong> — opens this user manual.</li>
+      </ul>
+
+      <h3>Canvas (Centre)</h3>
+      <p>The main editing area. Displays the active tab's sections, fields, and action buttons. Click any field or section to select it and open its property panel.</p>
+
+      <h3>Right: Property Panel</h3>
+      <p>Appears when a field is selected. Shows all editable properties for that field — label, field code, column span, validators, data source, conditional rules, and type-specific settings.</p>
+
+      <h3>Right: Code Output Panel</h3>
+      <p>Toggle with <strong>View Output</strong>. Shows the generated React JSX for the current form, which you can copy directly into a GEL project.</p>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- QUICK START -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="quickstart" class="anchor">
+      <h2>Quick Start</h2>
+      <p class="section-intro">Build your first form in under 5 minutes.</p>
+
+      <div class="steps">
+        <div class="step"><div class="step-num"></div><div class="step-body"><strong>Name your form</strong>Click the "Form name" text in the header and type a descriptive name (e.g. "Trade License Application").</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body"><strong>Add a Section</strong>Click the <strong>+ Add Component</strong> button on the canvas. In the modal, select <em>Section</em> from the Components tab, then click "Add Section".</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body"><strong>Add Fields to the Section</strong>Click <strong>+ Add Field</strong> inside the section. The modal opens with the field palette. Click any field type to add it.</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body"><strong>Configure the Field</strong>Click on the field in the canvas — the Property Panel opens on the right. Edit the label, mark it required, change the column span, add validators, etc.</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body"><strong>Add Actions</strong>At the bottom of the canvas, click <strong>+ Add Action</strong> to add Submit / Back / Save Draft buttons.</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body"><strong>Preview</strong>Click the <strong>Preview</strong> button in the header to open a live full-screen preview with real interactions.</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body"><strong>Export Code</strong>Click <strong>View Output</strong> to see the generated React JSX. Copy it into your GEL project.</div></div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- FORM NAME & SERVICE ID -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="form-name" class="anchor">
+      <h2>Form Name &amp; Service ID</h2>
+
+      <h3>Form Name</h3>
+      <p>The human-readable name of the form (e.g. <em>"Tree Felling Permission"</em>). It is displayed in the red header banner inside the canvas. Click the input in the top-left of the header to rename it inline.</p>
+
+      <h3>Service ID</h3>
+      <p>A unique identifier string for the form (e.g. <code>FOR6701</code>). It is used in the generated code as the form's API key and component name prefix. Set it in the Property Panel when no field is selected, or directly in the JSON output.</p>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- TABS -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="tabs" class="anchor">
+      <h2>Tabs (Pages)</h2>
+      <p class="section-intro">A form can have one or many tabs. Each tab acts as a separate page in the multi-step form wizard.</p>
+
+      <h3>Tab Bar</h3>
+      <p>The tab navigation sits at the top of the canvas, below the header. Click any tab to switch to it.</p>
+
+      <h3>Adding a Tab</h3>
+      <p>Click the <strong>+</strong> button at the right end of the tab bar. A new tab named "New Tab" is created. Click the tab name to rename it.</p>
+
+      <h3>Renaming a Tab</h3>
+      <p>Double-click the tab label to edit it inline.</p>
+
+      <h3>Deleting a Tab</h3>
+      <p>Hover over a tab and click the <strong>✕</strong> (close) button that appears. The first tab cannot be deleted.</p>
+
+      <div class="callout note">
+        <strong>Note</strong>
+        Each tab has its own set of sections, action buttons, and conditional rules. Rules defined on Tab 1 only evaluate field values within Tab 1.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- SECTIONS -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="sections" class="anchor">
+      <h2>Sections</h2>
+      <p class="section-intro">Sections group related fields together under a titled header. They are the direct children of a tab.</p>
+
+      <h3>Adding a Section</h3>
+      <p>Click <strong>+ Add Component</strong> anywhere on the canvas. In the modal, switch to the <em>Components</em> tab and choose <strong>Section</strong> or <strong>Repeatable Section</strong>.</p>
+
+      <h3>Section Properties</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Property</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Title</strong></td><td>The section header text (rendered as a GEL <em>Header Divider</em> with a red left border).</td></tr>
+            <tr><td><strong>Description</strong></td><td>Optional sub-text displayed below the title in smaller grey type.</td></tr>
+            <tr><td><strong>Repeatable</strong></td><td>Turns the section into a Repeater (grid + add/edit modal). See <a href="#repeater">Repeater Sections</a>.</td></tr>
+            <tr><td><strong>Collapsible</strong></td><td>Renders as a collapsible panel that the user can expand/collapse.</td></tr>
+            <tr><td><strong>Default Collapsed</strong></td><td>When <em>Collapsible</em> is on, start the section in the collapsed state.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Section Controls (hover to reveal)</h3>
+      <ul>
+        <li><strong>⚡ Zap icon</strong> — Open the conditional logic editor to create visibility rules for this entire section.</li>
+        <li><strong>Trash icon</strong> — Delete the section (and all its fields).</li>
+        <li><strong>Drag handle</strong> — Drag the section to reorder it within the tab.</li>
+      </ul>
+
+      <h3>Reordering Sections</h3>
+      <p>Grab the <strong>⠿ drag handle</strong> on the left of the section header and drag it up or down to reorder.</p>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- FIELDS -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="fields" class="anchor">
+      <h2>Fields</h2>
+      <p class="section-intro">Fields are the individual form controls — inputs, dropdowns, date pickers, file uploads, etc. Each field belongs to a section and occupies a number of columns in the 12-column grid.</p>
+
+      <h3>Adding a Field</h3>
+      <p>Click <strong>+ Add Field</strong> inside any section. The component palette modal opens. Click any component to add it immediately.</p>
+
+      <h3>Column Span</h3>
+      <p>Each field has a <strong>Column Span</strong> that controls its width on a 12-column grid:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Col Span Value</th><th>Width</th><th>Typical Use</th></tr></thead>
+          <tbody>
+            <tr><td><code>4</code></td><td>1/3 width</td><td>Short inputs: pincode, OTP, toggle</td></tr>
+            <tr><td><code>6</code></td><td>1/2 width</td><td>Medium fields: name, date</td></tr>
+            <tr><td><code>8</code></td><td>2/3 width</td><td>Default — most inputs</td></tr>
+            <tr><td><code>12</code></td><td>Full width</td><td>Textarea, address, heading</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Field Code</h3>
+      <p>An auto-generated, unique identifier for the field (e.g. <code>applicantName</code>, <code>dateOfBirth</code>). It is used as the form state key and in conditional rule definitions. You can edit it to match the API field name used by the backend stored procedure.</p>
+
+      <div class="callout warn">
+        <strong>Important</strong>
+        Field codes must be unique within the form. Changing a field code after adding conditional rules referencing it will break those rules — update the rules' left-hand field references at the same time.
+      </div>
+
+      <h3>Field Controls (hover to reveal)</h3>
+      <ul>
+        <li><strong>✏ Edit (pencil)</strong> — select the field and open the Property Panel.</li>
+        <li><strong>⋮⋮ Drag handle</strong> — drag to reorder within the section.</li>
+        <li><strong>🗑 Trash</strong> — delete the field.</li>
+      </ul>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- ACTIONS -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="actions" class="anchor">
+      <h2>Action Buttons</h2>
+      <p class="section-intro">Action buttons appear at the bottom of each tab (e.g. Next, Back, Submit, Save Draft). Each tab has its own independent set of actions.</p>
+
+      <h3>Adding an Action</h3>
+      <p>Click <strong>+ Add Action</strong> at the bottom of the canvas (or via the <em>+ Add Component</em> modal → Components → Action Button or Submit Button).</p>
+
+      <h3>Action Properties</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Property</th><th>Options</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Label</strong></td><td>Any text</td><td>Button text (e.g. "Next", "Submit Application").</td></tr>
+            <tr><td><strong>Type</strong></td><td><code>button</code>, <code>submit</code></td><td><code>submit</code> triggers HTML form submission; <code>button</code> is a plain click trigger.</td></tr>
+            <tr><td><strong>Variant</strong></td><td><code>primary</code>, <code>outline</code>, <code>secondary</code></td><td>Visual style. <em>Primary</em> = red gradient; <em>Outline</em> = white with red border; <em>Secondary</em> = dark grey.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Action Conditional Rules</h3>
+      <p>Click the <strong>⚡ Zap icon</strong> next to an action button to open its conditional rule editor. You can show or hide the button based on any field value. Only the <strong>SET_VISIBLE</strong> action type is available for action buttons.</p>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- FIELD CATEGORIES -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+
+    <!-- INPUT FIELDS -->
+    <section id="cat-input" class="anchor">
+      <h2>Field Reference — Input Fields</h2>
+      <p class="section-intro">Standard text-based data entry fields.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Component</th><th>GEL Component</th><th>Description</th><th>Key Config</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip input">Text Input</span></td><td><code>InputField</code></td><td>Single-line free text.</td><td>maxLength, textCase (uppercase/lowercase)</td></tr>
+            <tr><td><span class="chip input">Number Input</span></td><td><code>SpaceCompactField</code></td><td>Numeric value with optional addon label (e.g. unit suffix).</td><td>precision, min, max, addon, addonPosition, commaFormat, allowZero</td></tr>
+            <tr><td><span class="chip input">Integer</span></td><td><code>NumberField</code></td><td>Whole number only (no decimals).</td><td>min, max</td></tr>
+            <tr><td><span class="chip input">Text Area</span></td><td><code>TextAreaField</code></td><td>Multi-line text with character count.</td><td>rows, maxLength</td></tr>
+            <tr><td><span class="chip input">Email</span></td><td><code>InputField</code></td><td>Email address — built-in format validation.</td><td>maxLength (default 160)</td></tr>
+            <tr><td><span class="chip input">Password</span></td><td><code>PasswordField</code></td><td>Masked password input.</td><td>maxLength</td></tr>
+            <tr><td><span class="chip input">URL</span></td><td><code>InputField</code></td><td>Website URL entry.</td><td>maxLength</td></tr>
+            <tr><td><span class="chip input">Masked Input</span></td><td><code>MaskedInputField</code></td><td>Hides characters as user types (e.g. DD No., Cheque No.).</td><td>maxLength, onlyDigits</td></tr>
+            <tr><td><span class="chip input">Masked Number</span></td><td><code>MaskedNumberInputField</code></td><td>Masked input restricted to digits only.</td><td>maxLength, min, max</td></tr>
+            <tr><td><span class="chip input">Captcha</span></td><td><code>CaptchaField</code></td><td>Bot-prevention CAPTCHA challenge.</td><td>—</td></tr>
+            <tr><td><span class="chip input">Rich Text</span></td><td><code>RichTextEditor</code></td><td>WYSIWYG text editor for formatted content.</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SELECTION FIELDS -->
+    <section id="cat-selection" class="anchor">
+      <h2>Field Reference — Selection Fields</h2>
+      <p class="section-intro">Fields where the user picks from a predefined or API-driven list of options.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Component</th><th>GEL Component</th><th>Description</th><th>Key Config</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip selection">Dropdown</span></td><td><code>DropdownField</code></td><td>Single-selection dropdown. Supports static options or API data source.</td><td>showSearch, allowClear, loading</td></tr>
+            <tr><td><span class="chip selection">Multi-Select</span></td><td><code>CheckboxField</code></td><td>Multiple selections from a list rendered as checkboxes.</td><td>vertical</td></tr>
+            <tr><td><span class="chip selection">Radio Group</span></td><td><code>RadioField</code></td><td>Single choice from a set of visible radio buttons.</td><td>vertical</td></tr>
+            <tr><td><span class="chip selection">Radio Buttons</span></td><td><code>RadioFieldClubbed</code></td><td>AntD button-style radio (solid or outline style).</td><td>vertical</td></tr>
+            <tr><td><span class="chip selection">Checkbox</span></td><td><code>CheckboxField</code></td><td>Multiple toggleable checkbox options.</td><td>vertical</td></tr>
+            <tr><td><span class="chip selection">Toggle Switch</span></td><td><code>ToggleSwitch</code></td><td>Boolean on/off switch with custom true/false labels.</td><td>checkedChildren, unCheckedChildren</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Static Options</h4>
+      <p>For Dropdown, Radio, Checkbox fields: add options directly in the Property Panel under <strong>Options</strong>. Each option has a <em>Label</em> (display text) and a <em>Value</em> (the stored/submitted value).</p>
+
+      <h4>API-Driven Options</h4>
+      <p>Switch the <strong>Data Source</strong> to <em>API</em> in the Property Panel. Specify the endpoint URL, HTTP method, and the <code>labelKey</code> / <code>valueKey</code> to map response fields. See <a href="#datasource">Data Sources</a> for full details.</p>
+    </section>
+
+    <!-- DATE & TIME -->
+    <section id="cat-date" class="anchor">
+      <h2>Field Reference — Date &amp; Time Fields</h2>
+      <p class="section-intro">Calendar and time pickers with optional range and restriction controls.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Component</th><th>GEL Component</th><th>Description</th><th>Key Config</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip date">Date Picker</span></td><td><code>DateField</code></td><td>Standard calendar date selection (default format DD-MMM-YYYY).</td><td>displayFormat, disablePast, disableFuture, minDate, maxDate</td></tr>
+            <tr><td><span class="chip date">Date &amp; Time</span></td><td><code>DateField</code> (showTime)</td><td>Date picker with an inline time input.</td><td>displayFormat, disablePast, disableFuture</td></tr>
+            <tr><td><span class="chip date">Time Picker</span></td><td><code>TimeField</code></td><td>Time of day only (HH:mm).</td><td>—</td></tr>
+            <tr><td><span class="chip date">Date of Birth</span></td><td><code>dob</code></td><td>DOB with automatic age display and minimum-age enforcement.</td><td>allowedyears (default 18)</td></tr>
+            <tr><td><span class="chip date">Year Picker</span></td><td><code>YearPicker</code></td><td>Year-only selection.</td><td>fromYear, toYear</td></tr>
+            <tr><td><span class="chip date">Month Picker</span></td><td><code>MonthPicker</code></td><td>Month-only selection.</td><td>—</td></tr>
+            <tr><td><span class="chip date">Date Range</span></td><td><code>RangePickerField</code></td><td>Start + end date selection in a single field.</td><td>—</td></tr>
+            <tr><td><span class="chip date">Restricted Date</span></td><td><code>RestrictedDateField</code></td><td>Date picker that disables keyboard typing — calendar-click only.</td><td>displayFormat, disablePast, disableFuture, minDate, maxDate</td></tr>
+            <tr><td><span class="chip date">Inspection Calendar</span></td><td><code>InspectionCalendar</code></td><td>Specialized slot-based inspection scheduling calendar.</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Date Restriction Syntax</h4>
+      <p>The <code>minDate</code> and <code>maxDate</code> type-config fields accept relative expressions:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Expression</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>today</code></td><td>Current date</td></tr>
+            <tr><td><code>today+5d</code></td><td>5 days from today</td></tr>
+            <tr><td><code>today-1y</code></td><td>1 year before today</td></tr>
+            <tr><td><code>today+3m</code></td><td>3 months from today</td></tr>
+            <tr><td><code>2025-01-01</code></td><td>Absolute ISO date</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- UPLOAD -->
+    <section id="cat-upload" class="anchor">
+      <h2>Field Reference — Upload Fields</h2>
+      <p class="section-intro">File attachment components for documents, images, and photos.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Component</th><th>GEL Component</th><th>Description</th><th>Key Config</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip upload">File Upload</span></td><td><code>SelectFileUpload</code></td><td>Full-featured upload with file-type filter, size limits, preview, and optional token-based auth.</td><td>maxSelectCount, maxSize, minSize, allowedExtensions, tokenYN, uploadYN, validateFileName, expectedFileName</td></tr>
+            <tr><td><span class="chip upload">Applicant Photo</span></td><td><code>SelectApplicantPhoto</code></td><td>JPG/PNG portrait upload with built-in preview overlay.</td><td>maxSize (default 2.5mb), minSize (default 10kb), allowedExtensions</td></tr>
+            <tr><td><span class="chip upload">Common Upload</span></td><td><code>SelectCommonUpload</code></td><td>Lightweight file selector — no size-validation UI, suitable for simple attachments.</td><td>maxSelectCount, allowedExtensions</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Upload Config Reference</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Config</th><th>Type</th><th>Example</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>maxSelectCount</code></td><td>number</td><td><code>3</code></td><td>Maximum number of files the user can attach.</td></tr>
+            <tr><td><code>maxSize</code></td><td>string</td><td><code>"5mb"</code></td><td>Maximum file size per file.</td></tr>
+            <tr><td><code>minSize</code></td><td>string</td><td><code>"10kb"</code></td><td>Minimum file size per file.</td></tr>
+            <tr><td><code>allowedExtensions</code></td><td>string</td><td><code>"pdf,jpg,png"</code></td><td>Comma-separated list of permitted extensions.</td></tr>
+            <tr><td><code>tokenYN</code></td><td>boolean</td><td><code>true</code></td><td>Use token-based upload authentication.</td></tr>
+            <tr><td><code>uploadYN</code></td><td>boolean</td><td><code>true</code></td><td>Actually upload the file (vs. just recording metadata).</td></tr>
+            <tr><td><code>validateFileName</code></td><td>boolean</td><td><code>true</code></td><td>Enforce a specific expected filename.</td></tr>
+            <tr><td><code>expectedFileName</code></td><td>string</td><td><code>"NOC_Document"</code></td><td>The filename the uploaded file must match.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PRESET -->
+    <section id="cat-preset" class="anchor">
+      <h2>Field Reference — Preset / Government-ID Fields</h2>
+      <p class="section-intro">Pre-configured fields with built-in validation patterns for common Indian government identifiers and financial fields.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Component</th><th>GEL Component</th><th>Validation Pattern</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip preset">PAN Number</span></td><td><code>InputField</code></td><td><code>/^[A-Z]{5}[0-9]{4}[A-Z]$/</code></td><td>PAN card — format ABCDE1234F, 10 chars.</td></tr>
+            <tr><td><span class="chip preset">Aadhaar Number</span></td><td><code>InputField</code></td><td><code>/^\d{12}$/</code></td><td>12-digit Aadhaar.</td></tr>
+            <tr><td><span class="chip preset">Pincode</span></td><td><code>InputField</code></td><td><code>/^\d{6}$/</code></td><td>6-digit postal pincode.</td></tr>
+            <tr><td><span class="chip preset">Mobile (+91)</span></td><td><code>SpaceCompactField</code></td><td><code>/^[6-9]\d{9}$/</code></td><td>Indian mobile number with +91 prefix addon.</td></tr>
+            <tr><td><span class="chip preset">Phone Number</span></td><td><code>SpaceCompactField</code></td><td><code>/^[6-9]\d{9}$/</code></td><td>Generic phone field (same pattern as Mobile).</td></tr>
+            <tr><td><span class="chip preset">Amount (₹)</span></td><td><code>SpaceCompactField</code></td><td>—</td><td>Currency input with ₹ prefix, comma formatting, configurable precision.</td></tr>
+            <tr><td><span class="chip preset">Unit (m²)</span></td><td><code>SpaceCompactField</code></td><td>—</td><td>Measurement value with configurable unit suffix.</td></tr>
+            <tr><td><span class="chip preset">GSTN Number</span></td><td><code>InputField</code></td><td><code>/^\d{2}[A-Z]{5}\d{4}[A-Z]\d[Z][A-Z\d]$/</code></td><td>15-character GST identification number.</td></tr>
+            <tr><td><span class="chip preset">IFSC Code</span></td><td><code>InputField</code></td><td><code>/^[A-Z]{4}0[A-Z0-9]{6}$/</code></td><td>11-character bank IFSC code.</td></tr>
+            <tr><td><span class="chip preset">OTP Input</span></td><td><code>OtpField</code></td><td>—</td><td>6-digit OTP verification box.</td></tr>
+            <tr><td><span class="chip preset">Date of Birth</span></td><td><code>dob</code></td><td>—</td><td>DOB with automatic age calculation and minimum-age enforcement.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tip">
+        <strong>Tip</strong>
+        Preset fields automatically attach their built-in validation when you add them — you don't need to add a separate validator. To add extra rules (e.g. "also mark required") add them via the Validators panel.
+      </div>
+    </section>
+
+    <!-- LAYOUT & DISPLAY -->
+    <section id="cat-layout" class="anchor">
+      <h2>Field Reference — Layout &amp; Display</h2>
+      <p class="section-intro">Non-interactive elements that structure the form visually.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Component</th><th>Description</th><th>Key Config</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip layout">Heading</span></td><td>A sub-heading text block within a section. Set level h3–h5.</td><td>headingLevel, text (label field)</td></tr>
+            <tr><td><span class="chip layout">Divider</span></td><td>Horizontal separator line (AntD <code>Divider</code>).</td><td>—</td></tr>
+            <tr><td><span class="chip layout">Spacer</span></td><td>Invisible gap to push the next field to a new row or add vertical breathing room.</td><td>colSpan</td></tr>
+            <tr><td><span class="chip layout">Button</span></td><td>Inline action button inside the form grid.</td><td>buttonVariant, label</td></tr>
+            <tr><td><span class="chip display">Header Divider</span></td><td>GEL-style section header with red left border and a gradient underline. Can include an optional right-side action button via <code>BtnName</code>.</td><td>BtnName, compact</td></tr>
+            <tr><td><span class="chip display">Title Label</span></td><td>Bold title text block (level 1–5).</td><td>level</td></tr>
+            <tr><td><span class="chip display">Subtitle</span></td><td>Smaller subtitle text below a title.</td><td>—</td></tr>
+            <tr><td><span class="chip display">Label / Data</span></td><td>Read-only label–value pair for displaying computed or fetched data.</td><td>—</td></tr>
+            <tr><td><span class="chip display">Note Label</span></td><td>Informational note box (blue).</td><td>notes, bulletPoints, showIcon, closable</td></tr>
+            <tr><td><span class="chip display">Warning Label</span></td><td>Warning notice (amber/orange).</td><td>notes, bulletPoints, showIcon, closable</td></tr>
+            <tr><td><span class="chip display">Error Label</span></td><td>Error message block (red).</td><td>notes, showIcon, closable</td></tr>
+            <tr><td><span class="chip display">Success Label</span></td><td>Success / confirmation notice (green).</td><td>notes, showIcon, closable</td></tr>
+            <tr><td><span class="chip display">Form Note</span></td><td>General note with configurable bullet-point list.</td><td>notes, bulletPoints</td></tr>
+            <tr><td><span class="chip layout">Card</span></td><td>Bordered card container for grouping related fields inside a section.</td><td>—</td></tr>
+            <tr><td><span class="chip layout">Collapsible Panel</span></td><td>Expandable/collapsible content panel.</td><td>defaultActive, keyId</td></tr>
+            <tr><td><span class="chip layout">Collapsible Section</span></td><td>Collapsible container scoped to section level.</td><td>defaultActive</td></tr>
+            <tr><td><span class="chip layout">Legend Panel</span></td><td>Fieldset-style bordered panel with a legend title.</td><td>—</td></tr>
+            <tr><td><span class="chip layout">Info Panel</span></td><td>Highlighted information block.</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SPECIAL -->
+    <section id="cat-special" class="anchor">
+      <h2>Field Reference — Special &amp; Composite Fields</h2>
+      <p class="section-intro">Complex multi-part components and section-level blocks.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Component</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip special">Computed Field</span></td><td>Read-only field whose value is derived from a formula or other fields. Rendered as a disabled <code>InputField</code>.</td></tr>
+            <tr><td><span class="chip special">Repeater</span></td><td>Grid with add/edit/delete modal pattern for collecting multiple child records (e.g. education history, family members). See <a href="#repeater">Repeater Sections</a>.</td></tr>
+            <tr><td><span class="chip special">Address Block</span></td><td>Composite address component with configurable sub-fields: house no., address line, taluka, village/city, district, state, pincode, country.</td></tr>
+            <tr><td><span class="chip special">Bank Input</span></td><td>Integrated bank account verification component with IFSC lookup and account number verification button.</td></tr>
+            <tr><td><span class="chip special">Email OTP</span></td><td>Email OTP verification section — sends OTP to email and verifies it with configurable expiry and resend settings.</td></tr>
+            <tr><td><span class="chip special">SMS OTP</span></td><td>Mobile OTP verification section — sends OTP via SMS.</td></tr>
+            <tr><td><span class="chip special">Survey / Subdivision</span></td><td>Survey number and subdivision lookup with district ↠ taluka ↠ village cascade.</td></tr>
+            <tr><td><span class="chip special">Declaration</span></td><td>Standardized declaration block with checkbox.</td></tr>
+            <tr><td><span class="chip special">Auth Person</span></td><td>Authorized signatory details block.</td></tr>
+            <tr><td><span class="chip special">Dept Card</span></td><td>Department information display card.</td></tr>
+            <tr><td><span class="chip special">Citizen Card</span></td><td>Citizen profile summary card.</td></tr>
+            <tr><td><span class="chip special">Modal</span></td><td>Inline button that opens a modal dialog containing additional fields.</td></tr>
+            <tr><td><span class="chip special">Drawer</span></td><td>Slide-in drawer panel with additional fields.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- COMMON PROPERTIES -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="common-props" class="anchor">
+      <h2>Common Field Properties</h2>
+      <p class="section-intro">Every field (regardless of type) has the following properties in the Property Panel.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Property</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Label</strong></td><td>string</td><td>The text shown above the field in the form.</td></tr>
+            <tr><td><strong>Field Code</strong></td><td>string</td><td>Unique state key used in form data and generated code (e.g. <code>applicantName</code>). Auto-derived from the label but fully editable.</td></tr>
+            <tr><td><strong>Column Span</strong></td><td>4 | 6 | 8 | 12</td><td>Width of the field in the 12-column grid.</td></tr>
+            <tr><td><strong>Placeholder</strong></td><td>string</td><td>Grey hint text shown inside the field when empty.</td></tr>
+            <tr><td><strong>Tooltip</strong></td><td>string</td><td>A ? icon appears next to the label; hovering shows this text.</td></tr>
+            <tr><td><strong>Help Text</strong></td><td>string</td><td>Small grey text below the field (not a validation message).</td></tr>
+            <tr><td><strong>Default Value</strong></td><td>any</td><td>Pre-filled value when the form first loads.</td></tr>
+            <tr><td><strong>Required</strong></td><td>boolean</td><td>If true, the field must have a value before submission.</td></tr>
+            <tr><td><strong>Disabled</strong></td><td>boolean</td><td>If true, the field is not editable (greyed out).</td></tr>
+            <tr><td><strong>Read Only</strong></td><td>boolean</td><td>If true, the field shows a value but cannot be edited.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- TYPE CONFIG -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="typeconfig" class="anchor">
+      <h2>Type Config Options</h2>
+      <p class="section-intro">Type Config contains field-type-specific settings that appear in the Property Panel only when that type of field is selected.</p>
+
+      <h4>Numeric Fields</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Option</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>precision</code></td><td>Number of decimal places (0 = integer). Default 0 for general number, 2 for Amount.</td></tr>
+            <tr><td><code>min</code> / <code>max</code></td><td>Allowed numeric range. The field shows an error if the entered value is outside this range.</td></tr>
+            <tr><td><code>addon</code></td><td>Label shown before or after the field (e.g. <code>₹</code>, <code>m²</code>, <code>+91</code>).</td></tr>
+            <tr><td><code>addonPosition</code></td><td><code>left</code> or <code>right</code> — which side the addon appears on.</td></tr>
+            <tr><td><code>commaFormat</code></td><td>When true, displays numbers with comma separators (e.g. 1,00,000).</td></tr>
+            <tr><td><code>allowZero</code></td><td>When false (default), zero is treated as "empty" for required validation. Set to true for fields where 0 is a valid entry.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Text Fields</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Option</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>maxLength</code></td><td>Maximum number of characters. Text area also shows a live character counter.</td></tr>
+            <tr><td><code>rows</code></td><td>Number of visible rows in a Text Area.</td></tr>
+            <tr><td><code>textCase</code></td><td><code>uppercase</code> or <code>lowercase</code> — auto-converts input as the user types.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Selection Fields</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Option</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>vertical</code></td><td>When true, radio/checkbox options stack vertically instead of horizontally.</td></tr>
+            <tr><td><code>allowClear</code></td><td>Shows an × clear button on dropdowns.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Date Fields</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Option</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>displayFormat</code></td><td>Date display format string (e.g. <code>DD-MMM-YYYY</code>, <code>DD/MM/YYYY</code>).</td></tr>
+            <tr><td><code>disablePast</code></td><td>Prevents selection of any date before today.</td></tr>
+            <tr><td><code>disableFuture</code></td><td>Prevents selection of any date after today.</td></tr>
+            <tr><td><code>minDate</code> / <code>maxDate</code></td><td>Specific date boundaries. Supports relative syntax (see <a href="#cat-date">Date fields</a>).</td></tr>
+            <tr><td><code>fromYear</code> / <code>toYear</code></td><td>For Year Picker — restrict the range of selectable years.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Date of Birth</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Option</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>allowedyears</code></td><td>Minimum age in years the applicant must be. Dates that would make the age less than this value are disabled. Default: 18.</td></tr>
+            <tr><td><code>showAge</code></td><td>When true, displays the calculated age next to the selected date.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- DATA SOURCES -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="datasource" class="anchor">
+      <h2>Data Sources</h2>
+      <p class="section-intro">Dropdowns, radio groups, and multi-select fields can load their options from a static list, an API endpoint, or a lookup table.</p>
+
+      <h3>Static Options</h3>
+      <p>Select <strong>Static</strong> as the data source type. Add each option with a Label and Value. Options can be reordered by dragging.</p>
+
+      <h3>API Data Source</h3>
+      <p>Select <strong>API</strong> as the data source type and fill in:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Field</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><strong>URL</strong></td><td>The full API endpoint URL.</td></tr>
+            <tr><td><strong>Method</strong></td><td><code>GET</code> or <code>POST</code>.</td></tr>
+            <tr><td><strong>Label Key</strong></td><td>The JSON response property name to use as the option's display label.</td></tr>
+            <tr><td><strong>Value Key</strong></td><td>The JSON response property name to use as the option's submitted value.</td></tr>
+            <tr><td><strong>Depends On</strong></td><td>Field codes of other fields this dropdown depends on (cascading). When those fields change, this dropdown refetches.</td></tr>
+            <tr><td><strong>Headers</strong></td><td>Custom HTTP headers (key/value pairs).</td></tr>
+            <tr><td><strong>Params</strong></td><td>Static query parameters appended to the request.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Lookup Data Source</h3>
+      <p>Select <strong>Lookup</strong> as the data source type. Specify a lookup key; the GEL framework resolves the options from a pre-loaded master data dictionary in the application context.</p>
+
+      <div class="callout tip">
+        <strong>Cascading Dropdowns</strong>
+        To make Dropdown B reload when Dropdown A changes: set Dropdown B's <em>Depends On</em> to A's field code, and use <code>{{a_field_code}}</code> in Dropdown B's URL to inject the current value of A into the request.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- VALIDATORS -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="validators" class="anchor">
+      <h2>Validators</h2>
+      <p class="section-intro">Validators define the rules that must pass before the form can be submitted. They are configured per-field in the Property Panel under the <strong>Validators</strong> tab.</p>
+
+      <h3>Adding a Validator</h3>
+      <div class="steps">
+        <div class="step"><div class="step-num"></div><div class="step-body"><strong>Select a field</strong> on the canvas.</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body">In the Property Panel, click the <strong>Validators</strong> section.</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body">Click <strong>+ Add Validator</strong>.</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body">Choose a validator type from the dropdown, fill in the value if required, and write a custom error message.</div></div>
+      </div>
+
+      <h3>Validator Types</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>Value Required</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>REQUIRED</code></td><td>—</td><td>Field must not be empty. (Also available as the top-level "Required" toggle.)</td></tr>
+            <tr><td><code>MIN_LENGTH</code></td><td>number</td><td>Value must have at least N characters.</td></tr>
+            <tr><td><code>MAX_LENGTH</code></td><td>number</td><td>Value must not exceed N characters.</td></tr>
+            <tr><td><code>MIN_VALUE</code></td><td>number</td><td>Numeric value must be ≥ N.</td></tr>
+            <tr><td><code>MAX_VALUE</code></td><td>number</td><td>Numeric value must be ≤ N.</td></tr>
+            <tr><td><code>REGEX</code></td><td>regex string</td><td>Value must match the regular expression pattern.</td></tr>
+            <tr><td><code>EMAIL</code></td><td>—</td><td>Value must be a valid email address.</td></tr>
+            <tr><td><code>MOBILE</code></td><td>—</td><td>Value must be a valid 10-digit Indian mobile number.</td></tr>
+            <tr><td><code>PAN</code></td><td>—</td><td>Value must match PAN format ABCDE1234F.</td></tr>
+            <tr><td><code>AADHAAR</code></td><td>—</td><td>Value must be exactly 12 digits.</td></tr>
+            <tr><td><code>PINCODE</code></td><td>—</td><td>Value must be exactly 6 digits.</td></tr>
+            <tr><td><code>DATE_MIN</code></td><td>date string</td><td>Selected date must be on or after this date.</td></tr>
+            <tr><td><code>DATE_MAX</code></td><td>date string</td><td>Selected date must be on or before this date.</td></tr>
+            <tr><td><code>CUSTOM</code></td><td>JS function string</td><td>Advanced: inline JavaScript function <code>(value) => true/false/errorMsg</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout note">
+        <strong>Note — Preset fields</strong>
+        Fields like PAN, Aadhaar, Mobile, GSTN, and IFSC automatically have their format validator applied. You only need to add a <code>REQUIRED</code> validator separately if the field is mandatory.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- CONDITIONAL LOGIC -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="rules-overview" class="anchor">
+      <h2>Conditional Logic — Overview</h2>
+      <p class="section-intro">Conditional rules let you dynamically change the form's state based on what the user has entered. A rule has one or more <strong>conditions</strong> and one or more <strong>actions</strong> that fire when the conditions are met.</p>
+
+      <h3>Where to Find the Rule Editor</h3>
+      <ul>
+        <li><strong>Field rules:</strong> Select a field → Property Panel → <em>Conditions</em> tab → click <strong>+ Add Rule</strong>.</li>
+        <li><strong>Section rules:</strong> Hover over a section header → click the <strong>⚡</strong> icon.</li>
+        <li><strong>Action button rules:</strong> Hover over an action button → click the <strong>⚡</strong> icon.</li>
+      </ul>
+
+      <h3>Rule Priority</h3>
+      <p>When multiple rules target the same field, they are evaluated in ascending priority order. A rule with priority <code>100</code> fires before one with priority <code>200</code>. The last rule that fires "wins" for conflicting actions on the same target.</p>
+
+      <h3>AND / OR Logic</h3>
+      <p>Rules support AND/OR logic via <strong>condition groups</strong>:</p>
+      <ul>
+        <li>Conditions in the <strong>same group</strong> are combined with <strong>AND</strong> — all must be true.</li>
+        <li>Conditions in <strong>different groups</strong> are combined with <strong>OR</strong> — any one group being true fires the rule.</li>
+      </ul>
+      <p>Example: <em>"Show field if (status = 'Active') AND (type = 'B') OR (override = true)"</em> → two groups.</p>
+    </section>
+
+    <section id="conditions" class="anchor">
+      <h2>Conditions</h2>
+
+      <h3>Condition Fields</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Field</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Watch Field</strong></td><td>The field whose current value is evaluated (left-hand side). Identified by its field code.</td></tr>
+            <tr><td><strong>Operator</strong></td><td>The comparison to perform. See <a href="#operators">Condition Operators</a>.</td></tr>
+            <tr><td><strong>Compare Value</strong></td><td>The value to compare against (right-hand side). Can be a literal value or another field code.</td></tr>
+            <tr><td><strong>Group No.</strong></td><td>Conditions sharing the same group number are AND-ed; different group numbers are OR-ed.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="rule-actions" class="anchor">
+      <h2>Rule Actions</h2>
+      <p>When the conditions of a rule are met, these actions are applied to the target.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Action Type</th><th>Available For</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>SET_VISIBLE</code></td><td>Fields, Sections, Action Buttons</td><td>Show (<code>true</code>) or hide (<code>false</code>) the target.</td></tr>
+            <tr><td><code>SET_REQUIRED</code></td><td>Fields only</td><td>Make the field required (<code>true</code>) or optional (<code>false</code>) conditionally.</td></tr>
+            <tr><td><code>SET_READONLY</code></td><td>Fields only</td><td>Make the field read-only (<code>true</code>) or editable (<code>false</code>).</td></tr>
+            <tr><td><code>SET_DISABLED</code></td><td>Fields only</td><td>Disable the field (<code>true</code>) or enable it (<code>false</code>).</td></tr>
+            <tr><td><code>SET_VALUE</code></td><td>Fields only</td><td>Programmatically set the field's value when conditions are met.</td></tr>
+            <tr><td><code>CLEAR_VALUE</code></td><td>Fields only</td><td>Clear (reset to empty) the field's value when conditions are met.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="rule-targets" class="anchor">
+      <h2>Rule Targets</h2>
+      <p>A rule always has exactly one target — the thing that gets changed.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Target Type</th><th>How to Configure</th><th>Supported Actions</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Field</strong></td><td>Field's Property Panel → Conditions tab — the rule's target is always the field you're editing.</td><td>All 6 action types</td></tr>
+            <tr><td><strong>Section</strong></td><td>Section header ⚡ button — the rule's target is the whole section.</td><td>SET_VISIBLE only</td></tr>
+            <tr><td><strong>Action Button</strong></td><td>Action button ⚡ button — the rule's target is that button.</td><td>SET_VISIBLE only</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- REPEATER -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="repeater" class="anchor">
+      <h2>Repeater Sections</h2>
+      <p class="section-intro">A Repeater Section generates the GEL <code>ModalDataTable</code> pattern — a data grid with an Add button that opens a modal for entering/editing a row of child records.</p>
+
+      <h3>Creating a Repeater</h3>
+      <p>When adding a Section (via the + Add Component modal), choose <strong>Repeatable Section</strong>. Alternatively, toggle the <em>Repeatable</em> switch on an existing section to convert it.</p>
+
+      <h3>Repeater Config Properties</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Property</th><th>Default</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Add Button Label</strong></td><td>"Add Record"</td><td>Text on the + Add button below the grid.</td></tr>
+            <tr><td><strong>Modal Title</strong></td><td>"Record Details"</td><td>Title shown in the add/edit modal header.</td></tr>
+            <tr><td><strong>Modal Width</strong></td><td>"80%"</td><td>CSS width of the modal dialog.</td></tr>
+            <tr><td><strong>Allowed Actions</strong></td><td>edit, delete</td><td>Which row actions to show: <em>edit</em>, <em>delete</em>, <em>view</em>.</td></tr>
+            <tr><td><strong>Excluded Columns</strong></td><td>[]</td><td>Field codes of fields to hide from the grid (still editable in the modal).</td></tr>
+            <tr><td><strong>Filter Disable</strong></td><td>true</td><td>Disable column-level filtering on the grid.</td></tr>
+            <tr><td><strong>Show Add Button</strong></td><td>true</td><td>Show/hide the + Add button.</td></tr>
+            <tr><td><strong>Page Size</strong></td><td>5</td><td>Number of rows per page in the grid.</td></tr>
+            <tr><td><strong>Empty Text Message</strong></td><td>—</td><td>Message shown when the grid has no rows.</td></tr>
+            <tr><td><strong>Show Save &amp; Close</strong></td><td>true</td><td>Show the "Save &amp; Close" button in the modal footer.</td></tr>
+            <tr><td><strong>Show Save &amp; Add More</strong></td><td>true</td><td>Show the "Save &amp; Add More" button (automatically hidden in edit mode).</td></tr>
+            <tr><td><strong>Show Close / Cancel</strong></td><td>true</td><td>Show the Cancel/Close button in the modal footer.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>API Keys (Optional)</h3>
+      <p>If the repeater data is persisted via API calls, specify the API switch keys used in the GEL application:</p>
+      <ul>
+        <li><code>populate</code> — API key for fetching existing rows.</li>
+        <li><code>save</code> — API key for inserting or updating a row.</li>
+        <li><code>delete</code> — API key for deleting a row.</li>
+      </ul>
+
+      <div class="callout tip">
+        <strong>Tip — Columns</strong>
+        By default, all fields in the repeater section become columns in the grid. Use <em>Excluded Columns</em> to hide fields that should only appear in the edit modal (e.g. long descriptions, secondary IDs).
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- APPLICANT CARD -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="applicant-card" class="anchor">
+      <h2>Applicant Card</h2>
+      <p class="section-intro">The Applicant Card is a standardized GEL header card showing the logged-in citizen's profile information at the top of the form.</p>
+
+      <h3>Enabling</h3>
+      <p>Click the <strong>Applicant Card</strong> button in the top header bar to toggle it on or off. When enabled it appears at the top of both the canvas and the preview.</p>
+
+      <h3>Properties</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Property</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Type</strong></td><td><code>individual</code> or <code>company</code> — determines the avatar icon (person vs. building) and the badge label (Applicant vs. Organization).</td></tr>
+            <tr><td><strong>Name</strong></td><td>The applicant's full name displayed prominently.</td></tr>
+            <tr><td><strong>Address Line 1 / 2</strong></td><td>The registered address.</td></tr>
+            <tr><td><strong>Phone</strong></td><td>Contact phone number (masked by default with ****XXXX).</td></tr>
+            <tr><td><strong>Email</strong></td><td>Contact email (masked as xx***@xyz.com).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- INFO BANNER -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="info-banner" class="anchor">
+      <h2>Info Banner</h2>
+      <p class="section-intro">The Info Banner is the red ✦ bullet-point notice block shown at the top of the form, typically used for important instructions to the applicant.</p>
+
+      <h3>Enabling</h3>
+      <p>Click the <strong>Info Banner</strong> button in the top header bar. When enabled, the banner appears above the Applicant Card in both the canvas and the preview.</p>
+
+      <h3>Adding / Editing Lines</h3>
+      <p>When the Info Banner is enabled, a panel appears on the canvas. Click <strong>+ Add Line</strong> to add a new bullet line. Click the text of any line to edit it inline. Click the × button to remove a line.</p>
+
+      <p>Each line is rendered in the live form with a red ✦ bullet and grey text — matching the standard GEL instruction banner appearance.</p>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- TEMPLATES -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="templates" class="anchor">
+      <h2>Templates</h2>
+      <p class="section-intro">Templates are pre-built complete forms that you can load as a starting point.</p>
+
+      <h3>Loading a Template</h3>
+      <div class="steps">
+        <div class="step"><div class="step-num"></div><div class="step-body">Click the <strong>Templates</strong> button in the top header bar.</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body">A dropdown appears showing available templates.</div></div>
+        <div class="step"><div class="step-num"></div><div class="step-body">Click a template. The entire form state is replaced with the template.</div></div>
+      </div>
+
+      <div class="callout warn">
+        <strong>Warning</strong>
+        Loading a template replaces all current form content. If you have unsaved work, use <strong>View Output</strong> to copy the current JSON before loading a template.
+      </div>
+
+      <h3>Available Templates</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Template</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>FOR6701 — Tree Felling Permission</strong></td>
+              <td>Form C from the Forest Department. 2 tabs, 7 sections, 25 fields. Includes repeater for trees, conditional rules, and a full action bar.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- UNDO / REDO -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="undo-redo" class="anchor">
+      <h2>Undo / Redo</h2>
+      <p>FormGen maintains a full history of every change made to the form — adding/removing fields, editing properties, reordering sections, toggling features, etc.</p>
+
+      <h3>How to Undo / Redo</h3>
+      <ul>
+        <li>Click the <strong>↩ Undo</strong> or <strong>↪ Redo</strong> buttons in the header bar.</li>
+        <li>Use keyboard shortcuts: <kbd>Ctrl+Z</kbd> to undo, <kbd>Ctrl+Shift+Z</kbd> (or <kbd>Ctrl+Y</kbd>) to redo.</li>
+      </ul>
+
+      <p>The buttons are greyed out when there is nothing more to undo/redo.</p>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- PREVIEW -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="preview" class="anchor">
+      <h2>Preview Mode</h2>
+      <p class="section-intro">The full-screen Preview renders the form exactly as it would appear in the live GEL application, with real interactivity.</p>
+
+      <h3>Opening Preview</h3>
+      <p>Click the <strong>Preview</strong> (Maximize) button in the top header bar. The preview opens in a full-screen overlay.</p>
+
+      <h3>What Works in Preview</h3>
+      <ul>
+        <li>All field interactions — typing, selecting options, checking boxes, picking dates.</li>
+        <li>Conditional rules — fields, sections, and action buttons show/hide dynamically as you fill in the form.</li>
+        <li>Tab navigation — if the form has multiple tabs, you can click between them.</li>
+        <li>Applicant Card and Info Banner — if enabled, they render at the top.</li>
+        <li>Action buttons — rendered with correct styles (the live equivalent would trigger API calls; in preview they are static).</li>
+      </ul>
+
+      <h3>Closing Preview</h3>
+      <p>Click the <strong>✕</strong> button in the top-right corner of the preview overlay, or press <kbd>Escape</kbd>.</p>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- OUTPUT -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="output" class="anchor">
+      <h2>Code Output</h2>
+      <p class="section-intro">FormGen generates ready-to-use React JSX code that integrates directly with the GEL (Goa e-Governance Library) framework.</p>
+
+      <h3>Opening the Output Panel</h3>
+      <p>Click <strong>View Output</strong> in the header. The panel slides in from the right, displaying the generated code for the currently active tab.</p>
+
+      <h3>What the Output Contains</h3>
+      <ul>
+        <li>Import statements for all GEL components used.</li>
+        <li>Form component JSX with all fields, validators, and conditional rules wired up.</li>
+        <li><code>Form.useForm()</code> hook setup.</li>
+        <li>Rules array from the condition engine.</li>
+        <li>Repeater <code>ModalDataTable</code> blocks for any repeater sections.</li>
+      </ul>
+
+      <h3>Copying the Code</h3>
+      <p>Use the <strong>Copy</strong> button at the top of the output panel, or select all (<kbd>Ctrl+A</kbd>) and copy (<kbd>Ctrl+C</kbd>). Paste into the corresponding JSX / TSX file in your GEL project.</p>
+
+      <div class="callout note">
+        <strong>Note — Service ID</strong>
+        Make sure the Form's <em>Service ID</em> is set correctly before copying the output — it is used as the component name and API key prefix throughout the generated code.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- REFERENCE TABLES -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="operators" class="anchor">
+      <h2>Reference — Condition Operators</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Operator</th><th>Meaning</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td><code>EQ</code></td><td>Equal to</td><td><code>applicantType EQ "company"</code></td></tr>
+            <tr><td><code>NEQ</code></td><td>Not equal to</td><td><code>status NEQ "rejected"</code></td></tr>
+            <tr><td><code>GT</code></td><td>Greater than</td><td><code>treeCount GT 5</code></td></tr>
+            <tr><td><code>GTE</code></td><td>Greater than or equal to</td><td><code>age GTE 18</code></td></tr>
+            <tr><td><code>LT</code></td><td>Less than</td><td><code>area LT 100</code></td></tr>
+            <tr><td><code>LTE</code></td><td>Less than or equal to</td><td><code>income LTE 500000</code></td></tr>
+            <tr><td><code>IN</code></td><td>One of a list of values</td><td><code>category IN ["A", "B", "C"]</code></td></tr>
+            <tr><td><code>NOT_IN</code></td><td>Not one of a list of values</td><td><code>status NOT_IN ["draft", "pending"]</code></td></tr>
+            <tr><td><code>CONTAINS</code></td><td>String contains substring</td><td><code>description CONTAINS "forest"</code></td></tr>
+            <tr><td><code>IS_EMPTY</code></td><td>Field has no value</td><td><code>documentNo IS_EMPTY</code></td></tr>
+            <tr><td><code>IS_NOT_EMPTY</code></td><td>Field has a value</td><td><code>panNumber IS_NOT_EMPTY</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="validator-types" class="anchor">
+      <h2>Reference — Validator Types</h2>
+      <p>Quick reference for all validator types and their built-in patterns:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>Built-in Pattern / Rule</th><th>Message</th></tr></thead>
+          <tbody>
+            <tr><td><code>PAN</code></td><td><code>/^[A-Z]{5}[0-9]{4}[A-Z]$/</code></td><td>"Please enter a valid PAN number (e.g., ABCDE1234F)"</td></tr>
+            <tr><td><code>AADHAAR</code></td><td><code>/^\d{12}$/</code></td><td>"Aadhaar number must be exactly 12 digits"</td></tr>
+            <tr><td><code>MOBILE</code></td><td><code>/^[6-9]\d{9}$/</code></td><td>"Please enter a valid 10-digit mobile number"</td></tr>
+            <tr><td><code>EMAIL</code></td><td><code>/^[^\s@]+@[^\s@]+\.[^\s@]+$/</code></td><td>"Please enter a valid email address"</td></tr>
+            <tr><td><code>PINCODE</code></td><td><code>/^\d{6}$/</code></td><td>"Pincode must be exactly 6 digits"</td></tr>
+            <tr><td><code>GSTN</code></td><td><code>/^\d{2}[A-Z]{5}\d{4}[A-Z]\d[Z][A-Z\d]$/</code></td><td>"Please enter a valid GSTN number"</td></tr>
+            <tr><td><code>IFSC</code></td><td><code>/^[A-Z]{4}0[A-Z0-9]{6}$/</code></td><td>"Please enter a valid IFSC code"</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="shortcuts" class="anchor">
+      <h2>Reference — Keyboard Shortcuts</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+          <tbody>
+            <tr><td><kbd>Ctrl+Z</kbd></td><td>Undo last change</td></tr>
+            <tr><td><kbd>Ctrl+Shift+Z</kbd></td><td>Redo</td></tr>
+            <tr><td><kbd>Ctrl+Y</kbd></td><td>Redo (alternate)</td></tr>
+            <tr><td><kbd>Escape</kbd></td><td>Close full-screen preview overlay</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  // ── Highlight active sidebar link on scroll ──
+  const anchors = document.querySelectorAll('.anchor');
+  const links   = document.querySelectorAll('.sidebar a');
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const id = entry.target.id;
+        links.forEach(l => l.classList.remove('active'));
+        const active = document.querySelector(`.sidebar a[href="#${id}"]`);
+        if (active) active.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-10% 0px -80% 0px' });
+
+  anchors.forEach(a => observer.observe(a));
+
+  // ── Smooth scroll ──
+  links.forEach(link => {
+    link.addEventListener('click', e => {
+      e.preventDefault();
+      const target = document.querySelector(link.getAttribute('href'));
+      if (target) target.scrollIntoView({ behavior: 'smooth' });
+    });
+  });
+</script>
+</body>
+</html>

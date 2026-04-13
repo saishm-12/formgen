@@ -15,8 +15,9 @@ import { RepeaterConfigEditor } from '../PropertyPanel/RepeaterConfigEditor';
 import { RepeaterPreviewModal } from '../RepeatableSection/RepeaterPreviewModal';
 import {
   Trash2, Repeat, Plus, GripVertical,
-  ChevronDown, ChevronRight, FoldVertical,
+  ChevronDown, ChevronRight, FoldVertical, Zap,
 } from 'lucide-react';
+import { ConditionalLogicEditor } from '../PropertyPanel/ConditionalLogicEditor';
 
 interface SectionContainerProps {
   section: Section;
@@ -43,6 +44,7 @@ export function SectionContainer({ section, tabId }: SectionContainerProps) {
     sectionId: section.id,
   });
   const [collapsed, setCollapsed] = useState(section.defaultCollapsed ?? false);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   // Section-level sortable (for reordering sections)
   const {
@@ -174,11 +176,10 @@ export function SectionContainer({ section, tabId }: SectionContainerProps) {
           {/* Collapsible toggle */}
           <button
             onClick={() => updateSection(tabId, section.id, { collapsible: !section.collapsible })}
-            className={`p-1 rounded transition-colors ${
-              section.collapsible
+            className={`p-1 rounded transition-colors ${section.collapsible
                 ? 'bg-blue-50 text-blue-500'
                 : 'text-gray-400 hover:text-blue-500 hover:bg-blue-50'
-            }`}
+              }`}
             title={section.collapsible ? 'Remove collapsible' : 'Make collapsible'}
           >
             <FoldVertical size={12} />
@@ -190,16 +191,26 @@ export function SectionContainer({ section, tabId }: SectionContainerProps) {
               <button
                 key={opt.value}
                 onClick={() => setSectionColSpan(tabId, section.id, opt.value)}
-                className={`px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
-                  section.colSpan === opt.value
+                className={`px-1.5 py-0.5 text-[10px] font-medium transition-colors ${section.colSpan === opt.value
                     ? 'bg-red-500 text-white'
                     : 'text-gray-500 hover:bg-gray-100'
-                }`}
+                  }`}
               >
                 {opt.label}
               </button>
             ))}
           </div>
+
+          <button
+            onClick={() => setRulesOpen((v) => !v)}
+            className={`p-1 rounded transition-colors ${rulesOpen
+                ? 'bg-purple-100 text-purple-600'
+                : 'text-gray-400 hover:text-purple-600 hover:bg-purple-50'
+              }`}
+            title="Section visibility rules"
+          >
+            <Zap size={12} />
+          </button>
 
           <button
             onClick={() => removeSection(tabId, section.id)}
@@ -210,6 +221,13 @@ export function SectionContainer({ section, tabId }: SectionContainerProps) {
           </button>
         </div>
       </div>
+
+      {/* Section rules inline editor */}
+      {rulesOpen && (
+        <div className="ml-4 mb-3 p-3 border border-purple-200 rounded-lg bg-purple-50/30">
+          <ConditionalLogicEditor tabId={tabId} targetType="section" targetId={section.id} />
+        </div>
+      )}
 
       {/* Section description */}
       <div className="ml-4 mb-2">

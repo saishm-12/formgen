@@ -36,7 +36,7 @@ export async function fetchApiOptions(
   }
 
   // Build URL with params
-  let url = dataSource.url;
+  const url = dataSource.url;
   const params = { ...dataSource.params };
 
   // Inject dependent field values into params

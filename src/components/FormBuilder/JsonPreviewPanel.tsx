@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useFormStore } from '../../store/formStore';
-import { generateFormJSON, generateReactCode } from '../../utils/generateFormJSON';
+import { generateFormJSON, generateReactFiles } from '../../utils/generateFormJSON';
 import { FormRenderer } from '../../renderer/FormRenderer';
 import { Copy, Check, FileJson, FileCode, Eye } from 'lucide-react';
 
@@ -10,6 +10,7 @@ export function JsonPreviewPanel() {
   const state = useFormStore();
   const [viewMode, setViewMode] = useState<ViewMode>('json');
   const [copied, setCopied] = useState(false);
+  const [activeFileIdx, setActiveFileIdx] = useState(0);
 
   const formState = {
     formName: state.formName,
@@ -22,11 +23,28 @@ export function JsonPreviewPanel() {
   };
 
   const jsonOutput = JSON.stringify(generateFormJSON(formState), null, 2);
-  const reactOutput = generateReactCode(formState);
-  const currentOutput = viewMode === 'json' ? jsonOutput : viewMode === 'react' ? reactOutput : '';
+  const reactFiles = generateReactFiles(formState);
+  const safeFileIdx = Math.min(activeFileIdx, reactFiles.length - 1);
+  const currentFileContent = reactFiles[safeFileIdx]?.content ?? '';
+
+  const currentOutput = viewMode === 'json' ? jsonOutput : viewMode === 'react' ? currentFileContent : '';
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(currentOutput);
+    if (viewMode === 'react') {
+      // Copy all files concatenated
+      const allCode = reactFiles
+        .map((f) => `// ═══ ${f.filename} ═══\n\n${f.content}`)
+        .join('\n\n');
+      await navigator.clipboard.writeText(allCode);
+    } else {
+      await navigator.clipboard.writeText(currentOutput);
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleCopyFile = async () => {
+    await navigator.clipboard.writeText(currentFileContent);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -45,7 +63,7 @@ export function JsonPreviewPanel() {
             JSON
           </button>
           <button
-            onClick={() => setViewMode('react')}
+            onClick={() => { setViewMode('react'); setActiveFileIdx(reactFiles.length - 1); }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${viewMode === 'react' ? 'bg-red-500 text-white' : 'text-gray-400 hover:text-gray-200'
               }`}
           >
@@ -67,10 +85,36 @@ export function JsonPreviewPanel() {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
           >
             {copied ? <Check size={13} className="text-green-400" /> : <Copy size={13} />}
-            {copied ? 'Copied!' : 'Copy'}
+            {copied ? 'Copied!' : viewMode === 'react' ? 'Copy All' : 'Copy'}
           </button>
         )}
       </div>
+
+      {/* File tabs — shown only in React view */}
+      {viewMode === 'react' && reactFiles.length > 1 && (
+        <div className="flex items-center border-b border-gray-800 overflow-x-auto bg-gray-900/50">
+          {reactFiles.map((file, idx) => (
+            <button
+              key={file.filename}
+              onClick={() => setActiveFileIdx(idx)}
+              className={`px-3 py-2 text-[11px] font-mono whitespace-nowrap border-b-2 transition-colors ${
+                idx === safeFileIdx
+                  ? 'border-red-500 text-gray-200 bg-gray-800/50'
+                  : 'border-transparent text-gray-500 hover:text-gray-300 hover:bg-gray-800/30'
+              }`}
+            >
+              {file.filename}
+            </button>
+          ))}
+          <button
+            onClick={handleCopyFile}
+            className="ml-auto px-2 py-1 mr-2 text-[10px] text-gray-500 hover:text-gray-300 transition-colors"
+            title="Copy this file"
+          >
+            <Copy size={11} />
+          </button>
+        </div>
+      )}
 
       {/* Content */}
       <div className="flex-1 overflow-auto">

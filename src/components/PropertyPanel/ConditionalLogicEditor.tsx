@@ -16,7 +16,7 @@ import type {
 import { CONDITION_OPERATORS } from '../../engine/conditionEngine';
 import { Plus, Trash2, ChevronDown, ChevronUp, Zap } from 'lucide-react';
 
-const ACTION_TYPES: { value: RuleActionType; label: string }[] = [
+const ALL_ACTION_TYPES: { value: RuleActionType; label: string }[] = [
   { value: 'SET_VISIBLE', label: 'Show / Hide' },
   { value: 'SET_REQUIRED', label: 'Make Required / Optional' },
   { value: 'SET_DISABLED', label: 'Enable / Disable' },
@@ -25,27 +25,42 @@ const ACTION_TYPES: { value: RuleActionType; label: string }[] = [
   { value: 'CLEAR_VALUE', label: 'Clear Value' },
 ];
 
+const VISIBILITY_ONLY_ACTION_TYPES: { value: RuleActionType; label: string }[] = [
+  { value: 'SET_VISIBLE', label: 'Show / Hide' },
+];
+
 interface Props {
   tabId: string;
-  /** Current field's id — rules that target this field */
-  fieldId: string;
+  /** What type of entity this editor targets */
+  targetType: 'field' | 'section' | 'action';
+  /** The id of the targeted field / section / action */
+  targetId: string;
 }
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 }
 
-export function ConditionalLogicEditor({ tabId, fieldId }: Props) {
+export function ConditionalLogicEditor({ tabId, targetType, targetId }: Props) {
   const { tabs, addRule, updateRule, removeRule, getAllFields } = useFormStore();
   const tab = tabs.find((t) => t.id === tabId);
-  const rules = tab?.rules.filter((r) => r.targetFieldId === fieldId) ?? [];
+  const rules = tab?.rules.filter((r) => {
+    if (targetType === 'section') return r.targetSectionId === targetId;
+    if (targetType === 'action') return r.targetActionId === targetId;
+    return r.targetFieldId === targetId && !r.targetSectionId && !r.targetActionId;
+  }) ?? [];
   const allFields = getAllFields();
+  const actionTypes = targetType === 'field' ? ALL_ACTION_TYPES : VISIBILITY_ONLY_ACTION_TYPES;
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const handleAddRule = () => {
+    const target =
+      targetType === 'section' ? { targetSectionId: targetId } :
+        targetType === 'action' ? { targetActionId: targetId } :
+          { targetFieldId: targetId };
     addRule(tabId, {
-      targetFieldId: fieldId,
+      ...target,
       name: `Rule ${rules.length + 1}`,
       priority: 100,
       conditions: [
@@ -133,7 +148,11 @@ export function ConditionalLogicEditor({ tabId, fieldId }: Props) {
       </div>
 
       {rules.length === 0 && (
-        <div className="text-xs text-gray-400 italic py-2">No conditional rules. Add a rule to show/hide/disable this field based on other field values.</div>
+        <div className="text-xs text-gray-400 italic py-2">
+          {targetType === 'field'
+            ? 'No conditional rules. Add a rule to show/hide/disable this field based on other field values.'
+            : `No visibility rules. Add a rule to show/hide this ${targetType} based on field values.`}
+        </div>
       )}
 
       {rules.map((rule) => {
@@ -196,12 +215,19 @@ export function ConditionalLogicEditor({ tabId, fieldId }: Props) {
                       {conds.map((cond, ci) => (
                         <div key={cond.id} className="mb-1.5">
                           {ci > 0 && <div className="text-[10px] text-gray-400 font-medium ml-1 mb-0.5">AND</div>}
-                          <div className="flex items-center gap-1">
+                          <div className="relative flex flex-col gap-1 bg-gray-50 rounded p-1.5 pr-6">
+                            <button
+                              onClick={() => handleRemoveCondition(rule, cond.id)}
+                              className="absolute top-1 right-1 p-0.5 text-gray-300 hover:text-red-500"
+                            >
+                              <Trash2 size={11} />
+                            </button>
+
                             {/* Left field */}
                             <select
                               value={cond.leftField}
                               onChange={(e) => handleUpdateCondition(rule, cond.id, { leftField: e.target.value })}
-                              className="flex-1 px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-purple-400 bg-white"
+                              className="w-full px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-purple-400 bg-white"
                             >
                               <option value="">Select field...</option>
                               {allFields.map(({ field }) => (
@@ -215,7 +241,7 @@ export function ConditionalLogicEditor({ tabId, fieldId }: Props) {
                             <select
                               value={cond.operator}
                               onChange={(e) => handleUpdateCondition(rule, cond.id, { operator: e.target.value as ConditionOperator })}
-                              className="w-28 px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-purple-400 bg-white"
+                              className="w-full px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-purple-400 bg-white"
                             >
                               {CONDITION_OPERATORS.map((op) => (
                                 <option key={op.value} value={op.value}>{op.label}</option>
@@ -228,17 +254,10 @@ export function ConditionalLogicEditor({ tabId, fieldId }: Props) {
                                 type="text"
                                 value={String(cond.rightValue ?? '')}
                                 onChange={(e) => handleUpdateCondition(rule, cond.id, { rightValue: e.target.value })}
-                                className="flex-1 px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-purple-400"
+                                className="w-full px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-purple-400"
                                 placeholder="value"
                               />
                             )}
-
-                            <button
-                              onClick={() => handleRemoveCondition(rule, cond.id)}
-                              className="p-0.5 text-gray-300 hover:text-red-500 shrink-0"
-                            >
-                              <Trash2 size={11} />
-                            </button>
                           </div>
                         </div>
                       ))}
@@ -265,13 +284,20 @@ export function ConditionalLogicEditor({ tabId, fieldId }: Props) {
                 <div>
                   <div className="text-[10px] font-semibold text-green-600 uppercase mb-1">THEN</div>
                   {rule.actions.map((act) => (
-                    <div key={act.id} className="flex items-center gap-1 mb-1.5">
+                    <div key={act.id} className="relative flex flex-col gap-1 bg-gray-50 rounded p-1.5 pr-6 mb-1.5">
+                      <button
+                        onClick={() => handleRemoveAction(rule, act.id)}
+                        className="absolute top-1 right-1 p-0.5 text-gray-300 hover:text-red-500"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+
                       <select
                         value={act.actionType}
                         onChange={(e) => handleUpdateAction(rule, act.id, { actionType: e.target.value as RuleActionType })}
-                        className="w-36 px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-green-400 bg-white"
+                        className="w-full px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-green-400 bg-white"
                       >
-                        {ACTION_TYPES.map((at) => (
+                        {actionTypes.map((at) => (
                           <option key={at.value} value={at.value}>{at.label}</option>
                         ))}
                       </select>
@@ -282,28 +308,21 @@ export function ConditionalLogicEditor({ tabId, fieldId }: Props) {
                           type="text"
                           value={String(act.actionValue ?? '')}
                           onChange={(e) => handleUpdateAction(rule, act.id, { actionValue: e.target.value })}
-                          className="flex-1 px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-green-400"
+                          className="w-full px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-green-400"
                           placeholder="value"
                         />
                       ) : act.actionType !== 'CLEAR_VALUE' ? (
                         <select
                           value={String(act.actionValue ?? 'true')}
                           onChange={(e) => handleUpdateAction(rule, act.id, { actionValue: e.target.value === 'true' })}
-                          className="flex-1 px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-green-400 bg-white"
+                          className="w-full px-1.5 py-1 border border-gray-200 rounded text-[11px] focus:outline-none focus:border-green-400 bg-white"
                         >
                           <option value="true">Yes</option>
                           <option value="false">No</option>
                         </select>
                       ) : (
-                        <span className="flex-1 text-[11px] text-gray-400 italic">clears field value</span>
+                        <span className="text-[11px] text-gray-400 italic">clears field value</span>
                       )}
-
-                      <button
-                        onClick={() => handleRemoveAction(rule, act.id)}
-                        className="p-0.5 text-gray-300 hover:text-red-500 shrink-0"
-                      >
-                        <Trash2 size={11} />
-                      </button>
                     </div>
                   ))}
                   <button

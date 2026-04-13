@@ -114,6 +114,7 @@ interface FormStore extends FormState {
 
   // Form-level actions
   setFormName: (name: string) => void;
+  setServiceId: (id: string) => void;
   toggleApplicantCard: () => void;
   updateApplicantCard: (updates: Partial<ApplicantCard>) => void;
   updateApplicantCardFields: (updates: Partial<ApplicantCard['fields']>) => void;
@@ -125,6 +126,9 @@ interface FormStore extends FormState {
   getActiveTab: () => Tab | undefined;
   getSelectedField: () => { field: Field; tab: Tab; section: Section } | null;
   getAllFields: () => { field: Field; tabId: string; sectionId: string }[];
+
+  // ── Template / Import ──
+  loadFormState: (newState: Partial<FormState>) => void;
 }
 
 function getFieldLabel(fieldType: FieldType): string {
@@ -354,7 +358,7 @@ export const useFormStore = create<FormStore>((set, get) => ({
       type: fieldType,
       label: isLayoutOnly && fieldType !== 'heading' ? '' : getFieldLabel(fieldType),
       colSpan,
-      placeholder: (isLayoutOnly || isButton) ? undefined : `Enter ${getFieldLabel(fieldType).toLowerCase()}...`,
+      placeholder: undefined,
       options: defaultOptions,
       buttonVariant: isButton ? 'outline' : undefined,
       buttonModal: isButton ? { enabled: false, title: 'Details', fields: [] } : undefined,
@@ -609,7 +613,7 @@ export const useFormStore = create<FormStore>((set, get) => ({
       type: fieldType,
       label: getFieldLabel(fieldType),
       colSpan: 4,
-      placeholder: `Enter ${getFieldLabel(fieldType).toLowerCase()}...`,
+      placeholder: undefined,
       options: OPTION_TYPES.has(fieldType)
         ? [{ label: 'Option 1', value: 'option1' }, { label: 'Option 2', value: 'option2' }]
         : undefined,
@@ -737,6 +741,7 @@ export const useFormStore = create<FormStore>((set, get) => ({
 
   // Form-level actions
   setFormName: (name) => set({ formName: name }),
+  setServiceId: (id) => set({ serviceId: id }),
 
   toggleApplicantCard: () => {
     set((state) => ({
@@ -884,5 +889,15 @@ export const useFormStore = create<FormStore>((set, get) => ({
       }
     }
     return result;
+  },
+
+  // ── Template / Import ──
+  loadFormState: (newState: Partial<FormState>) => {
+    set((state) => ({
+      ...state,
+      ...newState,
+      activeTabId: newState.tabs?.[0]?.id ?? state.activeTabId,
+      selectedField: null,
+    }));
   },
 }));

@@ -1,6 +1,7 @@
 import type { FormState, Field, FieldRule } from '../types/form';
 import { componentRegistry, labelToFieldCode } from '../registry/componentRegistry';
-import { generateReactForm } from '../codegen/generateReactForm';
+import { generateReactForm, generateMultiFile } from '../codegen/generateReactForm';
+import type { GeneratedFile } from '../codegen/generateReactForm';
 
 // ─── JSON Schema Interfaces ───
 
@@ -153,4 +154,8 @@ export function generateFormJSON(state: FormState): FormSchema {
 
 export function generateReactCode(state: FormState): string {
   return generateReactForm(state);
+}
+
+export function generateReactFiles(state: FormState): GeneratedFile[] {
+  return generateMultiFile(state);
 }

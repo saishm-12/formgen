@@ -15,6 +15,7 @@ import type { ColSpan, TypeConfig } from '../../types/form';
 import {
   X, Settings, ShieldCheck, Zap, Database,
   Type, Hash, Calendar, ChevronDown, ToggleRight,
+  Plus, GripVertical, Trash2,
 } from 'lucide-react';
 
 const COL_SPAN_OPTIONS: { value: ColSpan; label: string }[] = [
@@ -44,7 +45,7 @@ const TYPE_ICONS: Record<string, typeof Type> = {
 };
 
 export function PropertyPanel() {
-  const { selectedField, clearSelection, getSelectedField, updateField, setFieldColSpan } = useFormStore();
+  const { selectedField, clearSelection, getSelectedField, updateField, setFieldColSpan, addFieldOption, removeFieldOption, updateFieldOption } = useFormStore();
   const [activeTab, setActiveTab] = useState<PanelTab>('general');
 
   const sel = getSelectedField();
@@ -71,7 +72,7 @@ export function PropertyPanel() {
   });
 
   return (
-    <div className="w-[340px] border-l border-gray-200 bg-white flex flex-col shrink-0 h-full overflow-hidden">
+    <div className="w-[340px] border-l border-gray-200 bg-white flex flex-col shrink-0 min-h-0 overflow-hidden">
       {/* ── Header ── */}
       <div className="px-4 py-3 border-b border-gray-200 bg-gray-50 shrink-0">
         <div className="flex items-center justify-between">
@@ -112,7 +113,7 @@ export function PropertyPanel() {
       </div>
 
       {/* ── Content ── */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
 
         {/* ════════ GENERAL ════════ */}
         {activeTab === 'general' && (
@@ -145,6 +146,7 @@ export function PropertyPanel() {
                 value={field.placeholder ?? ''}
                 onChange={(e) => update({ placeholder: e.target.value })}
                 className="w-full px-2.5 py-1.5 border border-gray-200 rounded-md text-sm focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-100"
+                placeholder={['select', 'multiselect'].includes(field.type) ? `Select ${field.label}` : `Enter ${field.label}`}
               />
             </FieldGroup>
 
@@ -178,8 +180,8 @@ export function PropertyPanel() {
                     key={opt.value}
                     onClick={() => setFieldColSpan(tabId, sectionId, field.id, opt.value)}
                     className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-colors ${field.colSpan === opt.value
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                       }`}
                   >
                     {opt.label}
@@ -206,6 +208,67 @@ export function PropertyPanel() {
                 onChange={(v) => update({ readOnly: v })}
               />
             </div>
+
+            {/* ── Default Value ── */}
+            <FieldGroup label="Default Value" hint="Initial value when form loads">
+              <input
+                type="text"
+                value={field.defaultValue !== undefined && field.defaultValue !== null ? String(field.defaultValue) : ''}
+                onChange={(e) => update({ defaultValue: e.target.value || undefined })}
+                className="w-full px-2.5 py-1.5 border border-gray-200 rounded-md text-sm focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-100"
+                placeholder="Leave empty for none"
+              />
+            </FieldGroup>
+
+            {/* ── Options Editor (select, radio, checkbox) ── */}
+            {DATA_SOURCE_TYPES.has(field.type) && field.options && (
+              <div className="pt-2 border-t border-gray-100">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Options</div>
+                  <button
+                    onClick={() => addFieldOption(tabId, sectionId, field.id)}
+                    className="flex items-center gap-0.5 text-[10px] text-blue-500 hover:text-blue-700 font-medium"
+                  >
+                    <Plus size={10} /> Add
+                  </button>
+                </div>
+                <div className="space-y-1.5">
+                  {field.options.map((opt, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5 group">
+                      <GripVertical size={10} className="text-gray-300 shrink-0" />
+                      <input
+                        type="text"
+                        value={opt.label}
+                        onChange={(e) => updateFieldOption(tabId, sectionId, field.id, idx, {
+                          label: e.target.value,
+                          value: e.target.value.toLowerCase().replace(/\s+/g, '_'),
+                        })}
+                        className="flex-1 px-2 py-1 border border-gray-200 rounded text-xs focus:outline-none focus:border-blue-400"
+                        placeholder="Label"
+                      />
+                      <input
+                        type="text"
+                        value={opt.value}
+                        onChange={(e) => updateFieldOption(tabId, sectionId, field.id, idx, { value: e.target.value })}
+                        className="w-24 px-2 py-1 border border-gray-200 rounded text-xs font-mono focus:outline-none focus:border-blue-400"
+                        placeholder="Value"
+                      />
+                      <button
+                        onClick={() => removeFieldOption(tabId, sectionId, field.id, idx)}
+                        className="p-0.5 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    </div>
+                  ))}
+                  {field.options.length === 0 && (
+                    <div className="text-[10px] text-gray-400 italic py-2 text-center">
+                      No options yet. Click "Add" above.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* ── Type-Specific Config ── */}
             {typeConfigKeys.length > 0 && (
@@ -240,7 +303,7 @@ export function PropertyPanel() {
 
         {/* ════════ CONDITIONS ════════ */}
         {activeTab === 'conditions' && (
-          <ConditionalLogicEditor tabId={tabId} fieldId={field.id} />
+          <ConditionalLogicEditor tabId={tabId} targetType="field" targetId={field.id} />
         )}
 
         {/* ════════ DATA SOURCE ════════ */}
@@ -351,6 +414,15 @@ const SELECT_KEYS: Record<string, { options: { value: string; label: string }[] 
   textCase: { options: [{ value: '', label: 'None' }, { value: 'uppercase', label: 'UPPERCASE' }, { value: 'lowercase', label: 'lowercase' }] },
 };
 
+// Keys whose implicit default is true (matches inline FieldRenderer panel defaults)
+const BOOL_TRUE_DEFAULTS = new Set([
+  'allowClear',
+  'showHouseNo', 'showAddress', 'showDistrict', 'showState',
+  'showTaluka', 'showVillageCity', 'showPincode',
+  'showIcon', 'accountNoFieldShow', 'defaultActive',
+  'onlyDigits', 'previewyn',
+]);
+
 function TypeConfigField({
   configKey,
   value,
@@ -364,17 +436,20 @@ function TypeConfigField({
 
   // Boolean toggle
   if (BOOLEAN_KEYS.has(configKey)) {
+    // When the field has never been set, use the canonical default so both
+    // the inline panel and the PropertyPanel agree on the displayed state.
+    const boolChecked = value !== undefined ? !!value : BOOL_TRUE_DEFAULTS.has(configKey);
     return (
       <div className="flex items-center justify-between">
         <span className="text-xs text-gray-600">{label}</span>
         <button
           role="switch"
-          aria-checked={!!value}
-          onClick={() => onChange(!value)}
-          className={`w-7 h-4 rounded-full transition-colors relative ${value ? 'bg-blue-600' : 'bg-gray-300'}`}
+          aria-checked={boolChecked}
+          onClick={() => onChange(!boolChecked)}
+          className={`w-7 h-4 rounded-full transition-colors relative ${boolChecked ? 'bg-blue-600' : 'bg-gray-300'}`}
         >
           <span
-            className={`block w-3 h-3 rounded-full bg-white shadow-sm absolute top-0.5 transition-transform ${value ? 'translate-x-3.5' : 'translate-x-0.5'
+            className={`block w-3 h-3 rounded-full bg-white shadow-sm absolute top-0.5 transition-transform ${boolChecked ? 'translate-x-3.5' : 'translate-x-0.5'
               }`}
           />
         </button>

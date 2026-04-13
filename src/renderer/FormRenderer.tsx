@@ -145,20 +145,26 @@ export function FormRenderer({ tabs, formName, infoBanner, applicantCard }: Form
         {/* Active tab content */}
         {tabs[activeTab] && (
           <div className="p-6">
-            {tabs[activeTab].sections.map((section) => (
-              <SectionRenderer
-                key={section.id}
-                section={section}
-                formData={formData}
-                onChange={handleChange}
-                ruleOverrides={ruleOverrides}
-              />
-            ))}
+            {tabs[activeTab].sections.map((section) => {
+              const sectionOverride = ruleOverrides[`section:${section.id}`];
+              if (sectionOverride?.visible === false) return null;
+              return (
+                <SectionRenderer
+                  key={section.id}
+                  section={section}
+                  formData={formData}
+                  onChange={handleChange}
+                  ruleOverrides={ruleOverrides}
+                />
+              );
+            })}
 
             {/* Actions */}
             {tabs[activeTab].actions.length > 0 && (
               <div className="flex justify-end gap-3 mt-8 pt-6" style={{ borderTop: '1px solid #f0f0f0' }}>
                 {tabs[activeTab].actions.map((action) => {
+                  const actionOverride = ruleOverrides[`action:${action.id}`];
+                  if (actionOverride?.visible === false) return null;
                   const btnStyle: React.CSSProperties = action.variant === 'primary'
                     ? { background: 'linear-gradient(108deg, #ff4d4f -1.95%, #e23739 102.59%)', color: '#fff', border: 'none', borderRadius: 30, padding: '7px 28px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }
                     : action.variant === 'outline'

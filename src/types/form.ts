@@ -119,7 +119,9 @@ export interface RuleAction {
 
 export interface FieldRule {
   id: string;
-  targetFieldId: string;
+  targetFieldId?: string;      // when set, rule controls a field's state
+  targetSectionId?: string;    // when set, rule controls a section's visibility
+  targetActionId?: string;     // when set, rule controls an action button's visibility
   name: string;
   priority: number;
   conditions: RuleCondition[];
@@ -280,6 +282,7 @@ export interface Field {
   readOnly?: boolean;
   tooltip?: string;
   helpText?: string;
+  defaultValue?: unknown;
 
   // Options for select, radio, checkbox
   options?: FieldOption[];

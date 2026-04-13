@@ -32,7 +32,13 @@ export function evaluateRules(
   for (const rule of sorted) {
     const conditions = rule.conditions || [];
     const actions = rule.actions || [];
-    const targetCode = fieldIdToCode[rule.targetFieldId] ?? rule.targetFieldId;
+
+    // Determine target key — field code, or prefixed section/action id
+    const targetCode = rule.targetSectionId
+      ? `section:${rule.targetSectionId}`
+      : rule.targetActionId
+        ? `action:${rule.targetActionId}`
+        : (fieldIdToCode[rule.targetFieldId] ?? rule.targetFieldId);
 
     if (!targetCode) continue;
 
@@ -49,11 +55,11 @@ export function evaluateRules(
       group.every((cond) => evaluateCondition(cond, formValues))
     );
 
-    if (conditionsMet) {
-      if (!result[targetCode]) result[targetCode] = {};
-      for (const action of actions) {
-        applyAction(action, result[targetCode]);
-      }
+    if (!conditionsMet) continue;
+
+    if (!result[targetCode]) result[targetCode] = {};
+    for (const action of actions) {
+      applyAction(action, result[targetCode]);
     }
   }
 

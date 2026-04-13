@@ -2,8 +2,10 @@
  * Code Generation Engine — converts form JSON into production-ready
  * React code using actual GEL components.
  *
- * Output is a complete, runnable JSX component that imports from the
- * GEL component library and uses AntD Form for state management.
+ * Produces multiple files matching real service patterns:
+ *   OnlineApplication.jsx  — main component with BaseForm + Tab orchestration
+ *   Sections/<Name>.jsx    — one per tab, forwardRef with ValidateFields + handleSave
+ *   api/ServiceAPI.js      — stub API module
  */
 
 import type { FormState, Tab, Section, Field, FieldRule, RepeaterConfig } from '../types/form';
@@ -11,230 +13,531 @@ import { componentRegistry } from '../registry/componentRegistry';
 import { labelToFieldCode } from '../registry/componentRegistry';
 
 // ═══════════════════════════════════════════════════════
-// MAIN ENTRY POINT
+// PUBLIC TYPES
 // ═══════════════════════════════════════════════════════
 
-export function generateReactForm(state: FormState): string {
+export interface GeneratedFile {
+  filename: string;
+  content: string;
+}
+
+// ═══════════════════════════════════════════════════════
+// MAIN ENTRY POINTS
+// ═══════════════════════════════════════════════════════
+
+/** Returns all generated files as an array. */
+export function generateMultiFile(state: FormState): GeneratedFile[] {
+  const files: GeneratedFile[] = [];
+  const serviceId = state.serviceId || 'SVC0001';
+  const servicePrefix = serviceId.replace(/\d+/g, '').toUpperCase() || 'SVC';
   const componentName = toPascalCase(state.formName) || 'DynamicForm';
-  const allFields = collectAllFields(state.tabs);
-  const imports = buildImports(allFields, state.tabs);
   const rules = collectAllRules(state.tabs);
-  const apiFields = allFields.filter((f) => f.dataSource?.type === 'api');
 
-  const lines: string[] = [];
+  // 1. Stub API module
+  files.push({
+    filename: `api/${servicePrefix}API.js`,
+    content: generateApiStub(state, servicePrefix),
+  });
 
-  // ─── Imports — GEL namespace style ───
-  lines.push(`import * as UI from "@ui";`);
-  lines.push(`import * as Util from "@util";`);
-  lines.push(`import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';`);
-  for (const imp of imports) {
-    lines.push(imp);
+  // 2. One section file per tab
+  const sectionImports: { varName: string; filename: string }[] = [];
+  for (let i = 0; i < state.tabs.length; i++) {
+    const tab = state.tabs[i];
+    const name = toPascalCase(tab.name) || `Tab${i + 1}`;
+    sectionImports.push({ varName: name, filename: `Sections/${name}.jsx` });
+    files.push({
+      filename: `Sections/${name}.jsx`,
+      content: generateSectionFile(tab, name, servicePrefix, rules),
+    });
   }
-  if (rules.length > 0) {
-    lines.push(`import { evaluateRules, buildFieldIdToCodeMap } from '../engine/conditionEngine';`);
+
+  // 3. Main OnlineApplication.jsx
+  files.push({
+    filename: 'OnlineApplication.jsx',
+    content: generateMainFile(state, componentName, servicePrefix, sectionImports),
+  });
+
+  return files;
+}
+
+/** Backwards-compatible single-string output (concatenates all files). */
+export function generateReactForm(state: FormState): string {
+  const files = generateMultiFile(state);
+  return files
+    .map((f) => `// ═══ ${f.filename} ═══\n\n${f.content}`)
+    .join('\n\n');
+}
+
+// ═══════════════════════════════════════════════════════
+// FILE GENERATORS
+// ═══════════════════════════════════════════════════════
+
+function generateMainFile(
+  state: FormState,
+  componentName: string,
+  _servicePrefix: string,
+  sectionImports: { varName: string; filename: string }[],
+): string {
+  const serviceId = state.serviceId || 'SVC0001';
+  const multiTab = state.tabs.length > 1;
+  const L: string[] = [];
+
+  // Imports
+  L.push(`import * as UI from "@ui";`);
+  L.push(`import * as Util from "@util";`);
+  L.push(`import React, { useState, useRef } from 'react';`);
+  for (const si of sectionImports) {
+    L.push(`import ${si.varName} from './${si.filename.replace('.jsx', '')}';`);
   }
-  lines.push('');
+  L.push('');
 
-  // ─── Component ───
-  lines.push(`const ${componentName} = ({ appId, mode = 'new', pageName, onSubmit }) => {`);
-  lines.push(`  const [form] = Util.hooks.Form.useForm();`);
-  lines.push(`  const { api, loadingMap, errorMap } = Util.useApi();`);
-  lines.push(`  const [formData, setFormData] = useState({});`);
-  lines.push(`  const serviceId = "${state.serviceId || ''}";`);
+  // Component
+  L.push(`const ${componentName} = () => {`);
+  L.push(`  const [form] = Util.hooks.Form.useForm();`);
+  L.push(`  const { api, loadingMap, errorMap } = Util.useApi();`);
+  L.push(`  const { popupState, showPopup, hidePopup, handleYesClick } = Util.useAlertPopup();`);
+  L.push(`  const serviceId = '${serviceId}';`);
+  L.push('');
+  L.push(`  // Mode: 'NEW' | 'EDIT' | 'VIEW' — typically derived from URL params`);
+  L.push(`  const searchParams = new URLSearchParams(window.location.search);`);
+  L.push(`  const mode = searchParams.get('mode')?.toUpperCase() || 'NEW';`);
+  L.push(`  const isViewMode = mode === 'VIEW';`);
+  L.push('');
 
-  // OTP section refs
-  const otpFields = allFields.filter((f) => f.type === 'email-otp' || f.type === 'sms-otp');
+  // Application lifecycle state
+  L.push(`  const [applnData, setApplnData] = useState({`);
+  L.push(`    appKey: '',`);
+  L.push(`    ackNo: '',`);
+  L.push(`    inwardid: '',`);
+  L.push(`  });`);
+  L.push('');
+
+  if (multiTab) {
+    const allTabKeys = state.tabs.map((_, i) => `'${i + 1}'`).join(', ');
+    L.push(`  const [activeKey, setActiveKey] = useState('1');`);
+    L.push(`  const [enabledTabs, setEnabledTabs] = useState(isViewMode ? [${allTabKeys}] : ['1']);`);
+    L.push('');
+  }
+
+  // Section refs
+  for (let i = 0; i < sectionImports.length; i++) {
+    const refName = sectionImports[i].varName.charAt(0).toLowerCase() + sectionImports[i].varName.slice(1) + 'Ref';
+    L.push(`  const ${refName} = useRef();`);
+  }
+  L.push('');
+
+  // Response parser
+  L.push(`  const parseResponse = (response) => {`);
+  L.push(`    if (typeof response === 'string' && response.includes('#')) {`);
+  L.push(`      const parts = response.split('#');`);
+  L.push(`      const [appKey, ackNo, inwardid] = (parts[0] || '').split('|');`);
+  L.push(`      const status = parts[2] || '';`);
+  L.push(`      const message = parts[3] || '';`);
+  L.push(`      if (appKey) setApplnData({ appKey, ackNo: ackNo || '', inwardid: inwardid || '' });`);
+  L.push(`      return { appKey, ackNo, inwardid, status, message };`);
+  L.push(`    }`);
+  L.push(`    return null;`);
+  L.push(`  };`);
+  L.push('');
+
+  // Tab navigation handler
+  if (multiTab) {
+    L.push(`  const handleTabSave = async (tabKey) => {`);
+    L.push(`    // In view mode, just navigate without validation/save`);
+    L.push(`    if (isViewMode) {`);
+    L.push(`      const nextKey = String(parseInt(activeKey) + 1);`);
+    L.push(`      setActiveKey(nextKey);`);
+    L.push(`      setEnabledTabs((prev) => [...new Set([...prev, nextKey])]);`);
+    L.push(`      return;`);
+    L.push(`    }`);
+    L.push('');
+    L.push(`    const refs = [${sectionImports.map((si) => si.varName.charAt(0).toLowerCase() + si.varName.slice(1) + 'Ref').join(', ')}];`);
+    L.push(`    const currentIndex = parseInt(activeKey) - 1;`);
+    L.push(`    const ref = refs[currentIndex];`);
+    L.push('');
+    L.push(`    if (!ref?.current) return;`);
+    L.push('');
+    L.push(`    const isValid = await ref.current.ValidateFields();`);
+    L.push(`    if (!isValid) return;`);
+    L.push('');
+    L.push(`    showPopup(`);
+    L.push(`      'Do you want to save and continue?',`);
+    L.push(`      'confirmation',`);
+    L.push(`      hidePopup,`);
+    L.push(`      async () => {`);
+    L.push(`        hidePopup();`);
+    L.push(`        const res = await ref.current.handleSave();`);
+    L.push(`        const parsed = parseResponse(res);`);
+    L.push(`        if (parsed?.status?.toLowerCase() === 'success') {`);
+    L.push(`          Util.message.success(parsed.message || 'Saved successfully');`);
+    L.push(`          const nextKey = String(parseInt(activeKey) + 1);`);
+    L.push(`          setActiveKey(nextKey);`);
+    L.push(`          setEnabledTabs((prev) => [...new Set([...prev, nextKey])]);`);
+    L.push(`        } else if (parsed) {`);
+    L.push(`          Util.message.error(parsed.message || 'Save failed');`);
+    L.push(`        }`);
+    L.push(`      }`);
+    L.push(`    );`);
+    L.push(`  };`);
+    L.push('');
+  }
+
+  // Render
+  L.push(`  return (`);
+  L.push(`    <UI.Form.BaseForm`);
+  L.push(`      serviceId={serviceId}`);
+  L.push(`      form={form}`);
+  L.push(`      applnId={applnData.appKey}`);
+  L.push(`    >`);
+  L.push(`      <UI.Panel.CardWithHeader>`);
+
+  if (multiTab) {
+    L.push(`        <UI.Tab.Default`);
+    L.push(`          activeKey={activeKey}`);
+    L.push(`          setActiveKey={setActiveKey}`);
+    L.push(`          form={form}`);
+    L.push(`          showNext={true}`);
+    L.push(`          showPrev={true}`);
+    L.push(`          disableTab={true}`);
+    L.push(`          onNext={() => handleTabSave(activeKey)}`);
+    L.push(`        >`);
+    L.push(`          {[`);
+
+    for (let i = 0; i < state.tabs.length; i++) {
+      const si = sectionImports[i];
+      const refName = si.varName.charAt(0).toLowerCase() + si.varName.slice(1) + 'Ref';
+      L.push(`            <UI.Tab.Default.Child tabKey="${i + 1}" title="${state.tabs[i].name}" disabled={!enabledTabs.includes('${i + 1}')}>`);
+      L.push(`              <${si.varName}`);
+      L.push(`                ref={${refName}}`);
+      L.push(`                applnData={applnData}`);
+      L.push(`                api={api}`);
+      L.push(`                loadingMap={loadingMap}`);
+      L.push(`                serviceId={serviceId}`);
+      L.push(`                mode={mode}`);
+      L.push(`              />`);
+      L.push(`            </UI.Tab.Default.Child>,`);
+    }
+
+    L.push(`          ].filter(Boolean)}`);
+    L.push(`        </UI.Tab.Default>`);
+  } else {
+    const si = sectionImports[0];
+    const refName = si.varName.charAt(0).toLowerCase() + si.varName.slice(1) + 'Ref';
+    L.push(`        <${si.varName}`);
+    L.push(`          ref={${refName}}`);
+    L.push(`          applnData={applnData}`);
+    L.push(`          api={api}`);
+    L.push(`          loadingMap={loadingMap}`);
+    L.push(`          serviceId={serviceId}`);
+    L.push(`          mode={mode}`);
+    L.push(`        />`);
+  }
+
+  L.push(`      </UI.Panel.CardWithHeader>`);
+  L.push('');
+  L.push(`      <UI.Notification.AlertPopup`);
+  L.push(`        show={popupState.show}`);
+  L.push(`        message={popupState.message}`);
+  L.push(`        variant={popupState.variant}`);
+  L.push(`        handleClose={hidePopup}`);
+  L.push(`        handleYes={handleYesClick}`);
+  L.push(`      />`);
+  L.push(`    </UI.Form.BaseForm>`);
+  L.push(`  );`);
+  L.push(`};`);
+  L.push('');
+  L.push(`export default ${componentName};`);
+
+  return L.join('\n');
+}
+
+// ─── SECTION FILE GENERATOR ───
+
+function generateSectionFile(
+  tab: Tab,
+  name: string,
+  servicePrefix: string,
+  rules: FieldRule[],
+): string {
+  const tabFields = collectTabFields(tab);
+  const apiFields = tabFields.filter((f) => f.dataSource?.type === 'api');
+  const repeaterSections = tab.sections.filter((s) => s.repeatable);
+  const otpFields = tabFields.filter((f) => f.type === 'email-otp' || f.type === 'sms-otp');
+  const L: string[] = [];
+
+  // Imports
+  L.push(`import * as UI from "@ui";`);
+  L.push(`import * as Util from "@util";`);
+  L.push(`import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';`);
+  L.push(`import { ${servicePrefix}API } from '../api/${servicePrefix}API';`);
+  L.push('');
+
+  L.push(`const ${name} = forwardRef(({ applnData, api, loadingMap, serviceId, mode }, ref) => {`);
+  L.push(`  const [form] = Util.hooks.Form.useForm();`);
+  L.push(`  const hasFetched = useRef(false);`);
+  L.push(`  const isViewMode = mode === 'VIEW';`);
+  L.push('');
+
+  // OTP refs
   for (const f of otpFields) {
-    const code = getFieldCode(f);
-    lines.push(`  const ${code}Ref = useRef(null);`);
+    L.push(`  const ${getFieldCode(f)}Ref = useRef(null);`);
   }
 
-  if (state.tabs.length > 1) {
-    lines.push(`  const [activeTab, setActiveTab] = useState(0);`);
-  }
-
-  // Repeater state — one data array per repeatable section
-  const repeaterSections = collectRepeaterSections(state.tabs);
+  // Repeater state
   for (const section of repeaterSections) {
-    const code = sectionDataVar(section);
-    const setter = `set${toPascalCase(code)}`;
-    lines.push(`  const [${code}, ${setter}] = useState([]);`);
+    const dv = sectionDataVar(section);
+    L.push(`  const [${dv}, set${toPascalCase(dv)}] = useState([]);`);
   }
+  L.push('');
 
-  // API state
-  for (const field of apiFields) {
-    const code = getFieldCode(field);
-    lines.push(`  const [${code}Options, set${toPascalCase(code)}Options] = useState([]);`);
-    lines.push(`  const [${code}Loading, set${toPascalCase(code)}Loading] = useState(false);`);
-  }
-
-  lines.push('');
-
-  // ─── Rule evaluation ───
-  if (rules.length > 0) {
-    lines.push(`  // Dynamic field rules`);
-    lines.push(`  const rules = ${JSON.stringify(rules, null, 4).split('\n').map((l, i) => i === 0 ? l : '  ' + l).join('\n')};`);
-    lines.push('');
-    lines.push(`  const fieldIdToCode = useMemo(() => {`);
-    lines.push(`    const map = {};`);
-    for (const field of allFields) {
+  // Dropdown fetching via form.setFieldValue (real pattern)
+  if (apiFields.length > 0) {
+    L.push(`  useEffect(() => {`);
+    L.push(`    if (hasFetched.current) return;`);
+    L.push(`    hasFetched.current = true;`);
+    L.push(`    fetchDropdownApis();`);
+    L.push(`  }, []);`);
+    L.push('');
+    L.push(`  const fetchDropdownApis = async () => {`);
+    for (const field of apiFields) {
       const code = getFieldCode(field);
-      lines.push(`    map['${field.id}'] = '${code}';`);
-    }
-    lines.push(`    return map;`);
-    lines.push(`  }, []);`);
-    lines.push('');
-    lines.push(`  const ruleOverrides = useMemo(`);
-    lines.push(`    () => evaluateRules(rules, formData, fieldIdToCode),`);
-    lines.push(`    [formData, fieldIdToCode]`);
-    lines.push(`  );`);
-    lines.push('');
-  }
-
-  // ─── API fetch effects ───
-  for (const field of apiFields) {
-    const code = getFieldCode(field);
-    const ds = field.dataSource!;
-    lines.push(`  // Fetch options for ${field.label}`);
-    const deps = ds.dependsOn?.length
-      ? `[${ds.dependsOn.map((d) => `formData.${d}`).join(', ')}]`
-      : '[]';
-    lines.push(`  useEffect(() => {`);
-    if (ds.dependsOn?.length) {
-      const checks = ds.dependsOn.map((d) => `formData.${d}`).join(' && ');
-      lines.push(`    if (!(${checks})) { set${toPascalCase(code)}Options([]); return; }`);
-    }
-    lines.push(`    set${toPascalCase(code)}Loading(true);`);
-    lines.push(`    fetch('${ds.url}${ds.dependsOn?.length ? `?${ds.dependsOn.map((d) => `${d}=\${formData.${d}}`).join('&')}` : ''}')`);
-    lines.push(`      .then(res => res.json())`);
-    lines.push(`      .then(data => {`);
-    lines.push(`        const items = Array.isArray(data) ? data : data.data || [];`);
-    lines.push(`        set${toPascalCase(code)}Options(items.map(item => ({`);
-    lines.push(`          id: item.${ds.valueKey || 'id'},`);
-    lines.push(`          name: item.${ds.labelKey || 'name'},`);
-    lines.push(`        })));`);
-    lines.push(`      })`);
-    lines.push(`      .catch(() => message.error('Failed to load ${field.label} options'))`);
-    lines.push(`      .finally(() => set${toPascalCase(code)}Loading(false));`);
-    lines.push(`  }, ${deps});`);
-    lines.push('');
-  }
-
-  // ─── handleChange ───
-  lines.push(`  const handleChange = useCallback((changedValues, allValues) => {`);
-  lines.push(`    setFormData(allValues);`);
-  lines.push(`  }, []);`);
-  lines.push('');
-
-  // ─── handleSubmit ───
-  lines.push(`  const handleSubmit = useCallback(async (values) => {`);
-  lines.push(`    if (onSubmit) await onSubmit(values);`);
-  lines.push(`  }, [onSubmit]);`);
-  lines.push('');
-
-  // ─── isVisible helper ───
-  if (rules.length > 0) {
-    lines.push(`  const isVisible = (fieldCode) => {`);
-    lines.push(`    const override = ruleOverrides[fieldCode];`);
-    lines.push(`    return override?.visible !== false;`);
-    lines.push(`  };`);
-    lines.push('');
-    lines.push(`  const isFieldRequired = (fieldCode, defaultReq) => {`);
-    lines.push(`    const override = ruleOverrides[fieldCode];`);
-    lines.push(`    return override?.required !== undefined ? override.required : defaultReq;`);
-    lines.push(`  };`);
-    lines.push('');
-    lines.push(`  const isFieldDisabled = (fieldCode) => {`);
-    lines.push(`    const override = ruleOverrides[fieldCode];`);
-    lines.push(`    return override?.disabled === true || override?.readonly === true || mode === 'view';`);
-    lines.push(`  };`);
-    lines.push('');
-  }
-
-  // ─── Return JSX ───
-  lines.push('  return (');
-  lines.push(`    <UI.Form.BaseForm`);
-  lines.push(`      serviceId={serviceId}`);
-  lines.push(`      form={form}`);
-  lines.push(`      applnId={appId}`);
-  lines.push(`    >`);
-  lines.push(`      <UI.Panel.CardWithHeader>`);
-
-  if (state.tabs.length > 1) {
-    // Multi-tab form — GEL Tab.Default + Tab.Default.Child
-    lines.push(`        <UI.Tab.Default`);
-    lines.push(`          activeKey={activeTab}`);
-    lines.push(`          setActiveKey={setActiveTab}`);
-    lines.push(`          form={form}`);
-    lines.push(`          showNext={mode !== 'VIEW'}`);
-    lines.push(`          showPrev={mode !== 'VIEW'}`);
-    lines.push(`          disableTab={mode !== 'VIEW'}`);
-    lines.push(`        >`);
-    lines.push(`          {[`);
-
-    for (let tabIdx = 0; tabIdx < state.tabs.length; tabIdx++) {
-      const tab = state.tabs[tabIdx];
-      lines.push(`            <UI.Tab.Default.Child tabKey="${tabIdx + 1}" title="${tab.name}">`);
-      lines.push(`              <UI.Form.VerticalForm form={form} disabled={mode === 'VIEW'} onValuesChange={handleChange}>`);
-
-      for (const section of tab.sections) {
-        lines.push(...generateSection(section, rules, apiFields, '                '));
+      const ds = field.dataSource!;
+      if (!ds.dependsOn?.length) {
+        L.push(`    ${servicePrefix}API.${code}Dropdown(api, '${code}').then((res) => {`);
+        L.push(`      form.setFieldValue('${code}', res);`);
+        L.push(`    });`);
       }
+    }
+    L.push(`  };`);
+    L.push('');
 
-      lines.push(`              </UI.Form.VerticalForm>`);
+    // Cascaded onChange handlers
+    for (const field of apiFields) {
+      const code = getFieldCode(field);
+      const ds = field.dataSource!;
+      if (ds.dependsOn?.length) {
+        const parentCode = ds.dependsOn[0];
+        const handlerName = `handle${toPascalCase(parentCode)}Change`;
+        const allDependents = apiFields
+          .filter((f) => f.dataSource?.dependsOn?.includes(parentCode))
+          .map((f) => getFieldCode(f));
 
-      // Actions
-      if (tab.actions.length > 0) {
-        lines.push(`              <UI.Layout.Row>`);
-        for (const action of tab.actions) {
-          const variant = action.variant === 'primary' ? 'Save' : action.variant === 'outline' ? 'Reset' : 'Default';
-          if (action.type === 'submit') {
-            lines.push(`                <UI.Button.${variant} btnName="${action.label}" htmlType="submit" />`);
-          } else {
-            lines.push(`                <UI.Button.${variant} btnName="${action.label}" />`);
+        L.push(`  const ${handlerName} = (value) => {`);
+        L.push(`    if (value) {`);
+        L.push(`      ${servicePrefix}API.${code}Dropdown(api, { key: '${code}', varcondition: value }).then((res) => {`);
+        L.push(`        form.setFieldValue('${code}', res);`);
+        L.push(`      });`);
+        L.push(`    } else {`);
+        for (const dep of allDependents) {
+          L.push(`      form.setFieldValue('${dep}', []);`);
+        }
+        L.push(`    }`);
+        L.push(`  };`);
+        L.push('');
+      }
+    }
+  }
+
+  // Populate existing data (edit mode)
+  L.push(`  useEffect(() => {`);
+  L.push(`    if (applnData?.appKey) {`);
+  L.push(`      ${servicePrefix}API.populate${name}(api, '${name.toLowerCase()}Populate', applnData.appKey).then((res) => {`);
+  L.push(`        if (res) form.setFieldsValue(res);`);
+  L.push(`      });`);
+  L.push(`    }`);
+  L.push(`  }, [applnData?.appKey]);`);
+  L.push('');
+
+  // Conditional visibility / state via useWatch
+  const tabRules = collectTabRules(tab, tabFields);
+  if (tabRules.length > 0) {
+    // Collect all watched field codes (unique)
+    const watchedCodes = new Set<string>();
+    for (const rule of tabRules) {
+      for (const cond of rule.conditions) {
+        const wField = tabFields.find((f) => getFieldCode(f) === cond.leftField || f.id === cond.leftField);
+        if (wField) watchedCodes.add(getFieldCode(wField));
+      }
+    }
+    for (const wc of watchedCodes) {
+      L.push(`  const watched_${wc} = Util.hooks.Form.useWatch("${wc}", form);`);
+    }
+    L.push('');
+
+    // Build per-target visibility/required/disabled helpers
+    for (const rule of tabRules) {
+      const condExpr = buildConditionExpr(rule.conditions, tabFields);
+
+      // Field-targeted rules
+      if (rule.targetFieldId) {
+        const target = tabFields.find((f) => f.id === rule.targetFieldId);
+        if (!target) continue;
+        const targetCode = getFieldCode(target);
+
+        for (const action of rule.actions) {
+          if (action.actionType === 'SET_VISIBLE') {
+            const show = action.actionValue !== false;
+            L.push(`  const show_${targetCode} = ${show ? condExpr : `!(${condExpr})`};`);
+          } else if (action.actionType === 'SET_REQUIRED') {
+            const req = action.actionValue !== false;
+            L.push(`  const req_${targetCode} = ${req ? condExpr : `!(${condExpr})`};`);
+          } else if (action.actionType === 'SET_DISABLED') {
+            const dis = action.actionValue !== false;
+            L.push(`  const disabled_${targetCode} = ${dis ? condExpr : `!(${condExpr})`};`);
           }
         }
-        lines.push(`              </UI.Layout.Row>`);
       }
 
-      lines.push(`            </UI.Tab.Default.Child>,`);
-    }
-
-    lines.push(`          ].filter(Boolean)}`);
-    lines.push(`        </UI.Tab.Default>`);
-  } else {
-    // Single-tab form — no tab wrapper
-    const tab = state.tabs[0];
-    lines.push(`        <UI.Form.VerticalForm form={form} disabled={mode === 'VIEW'} onValuesChange={handleChange}>`);
-
-    for (const section of tab.sections) {
-      lines.push(...generateSection(section, rules, apiFields, '          '));
-    }
-
-    lines.push(`        </UI.Form.VerticalForm>`);
-
-    if (tab.actions.length > 0) {
-      lines.push(`        <UI.Layout.Row>`);
-      for (const action of tab.actions) {
-        const variant = action.variant === 'primary' ? 'Save' : action.variant === 'outline' ? 'Reset' : 'Default';
-        if (action.type === 'submit') {
-          lines.push(`          <UI.Button.${variant} btnName="${action.label}" htmlType="submit" />`);
-        } else {
-          lines.push(`          <UI.Button.${variant} btnName="${action.label}" />`);
+      // Section-targeted rules (visibility only)
+      if (rule.targetSectionId) {
+        const sectionVar = sectionVisVar(rule.targetSectionId, tab);
+        for (const action of rule.actions) {
+          if (action.actionType === 'SET_VISIBLE') {
+            const show = action.actionValue !== false;
+            L.push(`  const ${sectionVar} = ${show ? condExpr : `!(${condExpr})`};`);
+          }
         }
       }
-      lines.push(`        </UI.Layout.Row>`);
+
+      // Action-targeted rules (visibility only)
+      if (rule.targetActionId) {
+        for (const action of rule.actions) {
+          if (action.actionType === 'SET_VISIBLE') {
+            const show = action.actionValue !== false;
+            L.push(`  const show_action_${sanitizeVar(rule.targetActionId)} = ${show ? condExpr : `!(${condExpr})`};`);
+          }
+        }
+      }
     }
+    L.push('');
   }
 
-  lines.push(`      </UI.Panel.CardWithHeader>`);
-  lines.push(`    </UI.Form.BaseForm>`);
-  lines.push('  );');
-  lines.push('};');
-  lines.push('');
-  lines.push(`export default ${componentName};`);
+  // Expose ValidateFields + handleSave via forwardRef
+  L.push(`  useImperativeHandle(ref, () => ({`);
+  L.push(`    ValidateFields,`);
+  L.push(`    handleSave,`);
+  L.push(`  }));`);
+  L.push('');
 
-  return lines.join('\n');
+  L.push(`  const ValidateFields = async () => {`);
+  L.push(`    if (isViewMode) return true;`);
+  L.push(`    try {`);
+  L.push(`      await form.validateFields();`);
+  L.push(`      return true;`);
+  L.push(`    } catch {`);
+  L.push(`      return false;`);
+  L.push(`    }`);
+  L.push(`  };`);
+  L.push('');
+
+  L.push(`  const handleSave = async () => {`);
+  L.push(`    if (isViewMode) return null;`);
+  L.push(`    try {`);
+  L.push(`      const values = form.getFieldsValue();`);
+  L.push(`      const body = {`);
+  L.push(`        p_appkey: applnData?.appKey || '',`);
+  L.push(`        p_inwardid: applnData?.inwardid || '',`);
+  L.push(`        p_servicedtlid: serviceId,`);
+  L.push(`        p_ackno: applnData?.ackNo || '',`);
+
+  // Map form fields to body params
+  for (const field of tabFields) {
+    if (['spacer', 'divider', 'heading'].includes(field.type)) continue;
+    const code = getFieldCode(field);
+    L.push(`        p_${code}: values?.${code} ?? '',`);
+  }
+
+  L.push(`        key: '${name.toLowerCase()}save',`);
+  L.push(`      };`);
+  L.push(`      return ${servicePrefix}API.save${name}(api, body);`);
+  L.push(`    } catch (err) {`);
+  L.push(`      return null;`);
+  L.push(`    }`);
+  L.push(`  };`);
+  L.push('');
+
+  // Render
+  L.push(`  return (`);
+  L.push(`    <UI.Form.VerticalForm form={form}>`);
+
+  for (const section of tab.sections) {
+    L.push(...generateSection(section, tab, rules, apiFields, '      '));
+  }
+
+  L.push(`    </UI.Form.VerticalForm>`);
+  L.push(`  );`);
+  L.push(`});`);
+  L.push('');
+  L.push(`${name}.displayName = '${name}';`);
+  L.push(`export default ${name};`);
+
+  return L.join('\n');
+}
+
+// ─── STUB API MODULE GENERATOR ───
+
+function generateApiStub(state: FormState, servicePrefix: string): string {
+  const L: string[] = [];
+  L.push(`// Auto-generated API stub for ${servicePrefix}`);
+  L.push(`// Replace endpoint URLs and body mappings with actual backend endpoints.`);
+  L.push('');
+  L.push(`export const ${servicePrefix}API = {`);
+
+  for (let i = 0; i < state.tabs.length; i++) {
+    const tab = state.tabs[i];
+    const name = toPascalCase(tab.name) || `Tab${i + 1}`;
+    const tabFields = collectTabFields(tab);
+    const apiFields = tabFields.filter((f) => f.dataSource?.type === 'api');
+
+    L.push('');
+    L.push(`  // ─── ${tab.name} ───`);
+    L.push('');
+
+    // Dropdown endpoints
+    for (const field of apiFields) {
+      const code = getFieldCode(field);
+      const ds = field.dataSource!;
+      L.push(`  ${code}Dropdown: (api, params) => {`);
+      L.push(`    const body = {`);
+      L.push(`      mode: 'FORDROPDWN',`);
+      L.push(`      varswitch: '${toPascalCase(code)}',`);
+      L.push(`      ...(typeof params === 'string' ? { key: params } : params),`);
+      L.push(`    };`);
+      L.push(`    return api.UserFillDrp(body).then((res) => res || []);`);
+      if (ds.url) L.push(`    // Original URL hint: ${ds.url}`);
+      L.push(`  },`);
+      L.push('');
+    }
+
+    // Save endpoint
+    L.push(`  save${name}: (api, body) => {`);
+    L.push(`    return api.UserSave(body).then((res) => res || '');`);
+    L.push(`  },`);
+    L.push('');
+
+    // Populate endpoint
+    L.push(`  populate${name}: (api, key, appKey) => {`);
+    L.push(`    return api.UserPopulate({ key, p_appkey: appKey }).then((res) => res || null);`);
+    L.push(`  },`);
+  }
+
+  L.push(`};`);
+
+  return L.join('\n');
+}
+
+// ─── HELPER: collect fields from a single tab ───
+
+function collectTabFields(tab: Tab): Field[] {
+  const fields: Field[] = [];
+  for (const section of tab.sections) {
+    for (const field of section.fields) {
+      if (field.type !== 'spacer' && field.type !== 'divider') {
+        fields.push(field);
+      }
+    }
+  }
+  return fields;
 }
 
 // ═══════════════════════════════════════════════════════
@@ -243,6 +546,7 @@ export function generateReactForm(state: FormState): string {
 
 function generateSection(
   section: Section,
+  tab: Tab,
   rules: FieldRule[],
   apiFields: Field[],
   indent: string,
@@ -253,7 +557,17 @@ function generateSection(
   }
 
   const lines: string[] = [];
-  const hasRules = rules.length > 0;
+
+  // Check if this section has a visibility rule
+  const sectionRule = (tab.rules || []).find(
+    (r) => r.targetSectionId === section.id &&
+      r.actions.some((a) => a.actionType === 'SET_VISIBLE'),
+  );
+  const visVar = sectionRule ? sectionVisVar(section.id, tab) : null;
+
+  if (visVar) {
+    lines.push(`${indent}{${visVar} && (`);
+  }
 
   lines.push(`${indent}<UI.Panel.CardWithHeader title="${section.title || ''}">`);
 
@@ -261,11 +575,15 @@ function generateSection(
 
   for (const field of section.fields) {
     if (field.type === 'spacer') continue;
-    lines.push(...generateField(field, rules, apiFields, indent + '    ', hasRules));
+    lines.push(...generateField(field, rules, apiFields, indent + '    ', fieldRuleActions(field, rules)));
   }
 
   lines.push(`${indent}  </UI.Layout.Row>`);
   lines.push(`${indent}</UI.Panel.CardWithHeader>`);
+
+  if (visVar) {
+    lines.push(`${indent})}`);
+  }
 
   return lines;
 }
@@ -283,22 +601,21 @@ function generateRepeaterSection(
   const cfg = resolveRepeaterConfig(section);
   const dataVar = sectionDataVar(section);
   const setter = `set${toPascalCase(dataVar)}`;
-  const hasRules = rules.length > 0;
 
   // Auto-derive columns from fields unless explicit override was provided
   const columns =
     cfg.columns && cfg.columns.length > 0
       ? cfg.columns
       : section.fields
-          .filter((f) => f.type !== 'spacer' && f.type !== 'divider' && f.type !== 'heading')
-          .map((f) => ({ title: f.label, dataIndex: getFieldCode(f) }))
-          .filter((c) => !cfg.excludedColumns.includes(c.dataIndex));
+        .filter((f) => f.type !== 'spacer' && f.type !== 'divider' && f.type !== 'heading')
+        .map((f) => ({ title: f.label, dataIndex: getFieldCode(f) }))
+        .filter((c) => !cfg.excludedColumns.includes(c.dataIndex));
 
   const lines: string[] = [];
 
   lines.push(`${indent}{/* Repeater: ${section.title} */}`);
-  lines.push(`${indent}<CardWithHeader>`);
-  lines.push(`${indent}  <ModalDataTable`);
+  lines.push(`${indent}<UI.Panel.CardWithHeader>`);
+  lines.push(`${indent}  <UI.Table.ModalDataTable`);
   lines.push(`${indent}    title=${js(section.title || cfg.modalTitle)}`);
   lines.push(`${indent}    addButtonLabel=${js(cfg.addButtonLabel)}`);
   lines.push(`${indent}    modalTitle=${js(cfg.modalTitle)}`);
@@ -320,15 +637,15 @@ function generateRepeaterSection(
   if (cfg.emptyTextMsg) lines.push(`${indent}      emptyTextMsg: ${js(cfg.emptyTextMsg)},`);
   lines.push(`${indent}    }}`);
   lines.push(`${indent}    renderForm={({ form: modalForm, record, mode }) => (`);
-  lines.push(`${indent}      <Row gutter={[16, 0]}>`);
+  lines.push(`${indent}      <UI.Layout.Row gutter={[16, 0]}>`);
   for (const field of section.fields) {
     if (field.type === 'spacer' || field.type === 'divider') continue;
-    lines.push(...generateField(field, rules, apiFields, indent + '        ', hasRules));
+    lines.push(...generateField(field, rules, apiFields, indent + '        ', fieldRuleActions(field, rules)));
   }
-  lines.push(`${indent}      </Row>`);
+  lines.push(`${indent}      </UI.Layout.Row>`);
   lines.push(`${indent}    )}`);
   lines.push(`${indent}  />`);
-  lines.push(`${indent}</CardWithHeader>`);
+  lines.push(`${indent}</UI.Panel.CardWithHeader>`);
 
   return lines;
 }
@@ -347,7 +664,7 @@ function generateField(
   _rules: FieldRule[],
   apiFields: Field[],
   indent: string,
-  hasRules: boolean,
+  ruleActions: { hasShow: boolean; hasReq: boolean; hasDisabled: boolean },
 ): string[] {
   const lines: string[] = [];
   const entry = componentRegistry[field.type];
@@ -360,20 +677,23 @@ function generateField(
   const colTag = gelColTag(field.colSpan);
   const colClose = gelColCloseTag(field.colSpan);
 
-  // Visibility wrapper
-  if (hasRules) {
-    lines.push(`${indent}{isVisible('${code}') && (`);
+  // Visibility wrapper — uses computed show_<code> variable from useWatch rules
+  if (ruleActions.hasShow) {
+    lines.push(`${indent}{show_${code} && (`);
   }
 
   if (colTag) lines.push(`${indent}${colTag}`);
 
-  // Helper for common req/disabled props
-  const reqProp = hasRules
-    ? `req={isFieldRequired('${code}', ${field.required || false})}`
+  // req/disabled props: use rule variable if rule exists, else static value
+  // In VIEW mode all fields are disabled via isViewMode
+  const reqProp = ruleActions.hasReq
+    ? `req={req_${code}}`
     : (field.required ? 'req={true}' : '');
-  const disabledProp = hasRules
-    ? `disabled={isFieldDisabled('${code}')}`
-    : (field.disabled ? 'disabled={true}' : '');
+  const disabledProp = ruleActions.hasDisabled
+    ? `disabled={isViewMode || disabled_${code}}`
+    : field.disabled
+      ? 'disabled={true}'
+      : 'disabled={isViewMode}';
   const fi = colTag ? indent + '  ' : indent; // field indent
 
   switch (field.type) {
@@ -708,487 +1028,300 @@ function generateField(
       break;
 
     case 'otp':
-      lines.push(`${indent}  <OtpField`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      lines.push(`${indent}    length={${field.typeConfig?.length || 6}}`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
+      lines.push(`${fi}<UI.Input.OTP`);
+      lines.push(`${fi}  name="${code}"`);
+      lines.push(`${fi}  label="${field.label}"`);
+      lines.push(`${fi}  length={${field.typeConfig?.length || 6}}`);
+      if (reqProp) lines.push(`${fi}  ${reqProp}`);
+      if (disabledProp) lines.push(`${fi}  ${disabledProp}`);
+      lines.push(`${fi}/>`);
       break;
 
     case 'toggle':
-      lines.push(`${indent}  <ToggleSwitch`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
+      lines.push(`${fi}<UI.Radio.SwitchControl`);
+      lines.push(`${fi}  name="${code}"`);
+      lines.push(`${fi}  label="${field.label}"`);
+      if (reqProp) lines.push(`${fi}  ${reqProp}`);
+      if (disabledProp) lines.push(`${fi}  ${disabledProp}`);
+      lines.push(`${fi}/>`);
       break;
 
-    case 'dob':
-      lines.push(`${indent}  <DateTime.dob`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.tooltip) lines.push(`${indent}    tooltiptext="${field.tooltip}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-        lines.push(`${indent}    req={isFieldRequired('${code}', ${field.required !== false})}`);
-      } else {
-        if (field.disabled) lines.push(`${indent}    disabled`);
-        lines.push(`${indent}    req`);
-      }
-      lines.push(`${indent}  />`);
-      break;
-
-    case 'year-picker':
-      lines.push(`${indent}  <DateTime.YearPicker`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.typeConfig?.fromYear) lines.push(`${indent}    fromYear={${field.typeConfig.fromYear}}`);
-      if (field.typeConfig?.toYear) lines.push(`${indent}    toYear={${field.typeConfig.toYear}}`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
-      break;
-
-    case 'month-picker':
-      lines.push(`${indent}  <DateTime.MonthPicker`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.tooltip) lines.push(`${indent}    tooltiptext="${field.tooltip}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
-      break;
-
-    case 'range-picker':
-      lines.push(`${indent}  <RangePickerField`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.tooltip) lines.push(`${indent}    tooltiptext="${field.tooltip}"`);
-      lines.push(`${indent}    format="${field.typeConfig?.displayFormat || 'DD-MMM-YYYY'}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
-      break;
-
-    case 'masked':
-      lines.push(`${indent}  <MaskedInputField`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.tooltip) lines.push(`${indent}    tooltiptext="${field.tooltip}"`);
-      if (field.placeholder) lines.push(`${indent}    placeholder="${field.placeholder}"`);
-      if (field.typeConfig?.onlyDigits === false) lines.push(`${indent}    onlyDigits={false}`);
-      if (field.typeConfig?.allowCopy) lines.push(`${indent}    allowCopy`);
-      if (field.typeConfig?.allowPaste) lines.push(`${indent}    allowPaste`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-        lines.push(`${indent}    req={isFieldRequired('${code}', ${field.required || false})}`);
-      } else {
-        if (field.disabled) lines.push(`${indent}    disabled`);
-        if (field.required) lines.push(`${indent}    req`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
-      break;
-
-    case 'masked-number':
-      lines.push(`${indent}  <MaskedNumberInputField`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.tooltip) lines.push(`${indent}    tooltiptext="${field.tooltip}"`);
-      if (field.placeholder) lines.push(`${indent}    placeholder="${field.placeholder}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-        lines.push(`${indent}    req={isFieldRequired('${code}', ${field.required || false})}`);
-      } else {
-        if (field.disabled) lines.push(`${indent}    disabled`);
-        if (field.required) lines.push(`${indent}    req`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
-      break;
-
-    case 'integer': {
-      lines.push(`${indent}  <SpaceCompactField`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.tooltip) lines.push(`${indent}    tooltiptext="${field.tooltip}"`);
-      lines.push(`${indent}    precision={0}`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
+    case 'masked': {
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Input.MaskedInput`);
+      lines.push(`${fi}  name="${code}"`);
+      lines.push(`${fi}  label="${field.label}"`);
+      if (field.placeholder) lines.push(`${fi}  placeholder="${field.placeholder}"`);
+      if (tc.onlyDigits === false) lines.push(`${fi}  onlyDigits={false}`);
+      if (tc.allowCopy) lines.push(`${fi}  allowCopy`);
+      if (tc.allowPaste) lines.push(`${fi}  allowPaste`);
+      if (reqProp) lines.push(`${fi}  ${reqProp}`);
+      if (disabledProp) lines.push(`${fi}  ${disabledProp}`);
+      lines.push(`${fi}/>`);
       break;
     }
 
-    case 'restricted-date':
-      lines.push(`${indent}  <DateTime.RestrictedDateField`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.tooltip) lines.push(`${indent}    tooltiptext="${field.tooltip}"`);
-      lines.push(`${indent}    format="${field.typeConfig?.displayFormat || 'DD-MMM-YYYY'}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
-      break;
-
-    case 'photo':
-      lines.push(`${indent}  <SelectApplicantPhoto`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.required) lines.push(`${indent}    mandatory`);
-      if (field.disabled) lines.push(`${indent}    disabled`);
-      lines.push(`${indent}  />`);
-      break;
-
-    case 'common-upload':
-      lines.push(`${indent}  <SelectCommonUpload`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.required) lines.push(`${indent}    mandatory`);
-      if (field.typeConfig?.maxSelectCount) lines.push(`${indent}    maxselectcount={${field.typeConfig.maxSelectCount}}`);
-      if (field.typeConfig?.maxSize) lines.push(`${indent}    maxsize="${field.typeConfig.maxSize}"`);
-      if (field.typeConfig?.allowedExtensions) lines.push(`${indent}    extension="${field.typeConfig.allowedExtensions}"`);
-      if (field.disabled) lines.push(`${indent}    disabled`);
-      lines.push(`${indent}  />`);
+    case 'masked-number':
+      lines.push(`${fi}<UI.Input.MaskedNumberInput`);
+      lines.push(`${fi}  name="${code}"`);
+      lines.push(`${fi}  label="${field.label}"`);
+      if (field.placeholder) lines.push(`${fi}  placeholder="${field.placeholder}"`);
+      if (reqProp) lines.push(`${fi}  ${reqProp}`);
+      if (disabledProp) lines.push(`${fi}  ${disabledProp}`);
+      lines.push(`${fi}/>`);
       break;
 
     case 'address': {
       const tc = field.typeConfig || {};
-      lines.push(`${indent}  <AddressComponent`);
-      lines.push(`${indent}    form={form}`);
-      if (tc.showHouseNo !== false) lines.push(`${indent}    showHouseNo`);
-      if (tc.showAddress !== false) lines.push(`${indent}    showAddress`);
-      if (tc.showDistrict !== false) lines.push(`${indent}    showDistrict`);
-      if (tc.showState !== false) lines.push(`${indent}    showState`);
-      if (tc.showTaluka !== false) lines.push(`${indent}    showTaluka`);
-      if (tc.showVillageCity !== false) lines.push(`${indent}    showVillageCity`);
-      if (tc.showPincode !== false) lines.push(`${indent}    showPincode`);
-      if (tc.showCountry) lines.push(`${indent}    showCountry`);
-      if (tc.showPreview) lines.push(`${indent}    showPreview`);
-      lines.push(`${indent}  />`);
+      lines.push(`${fi}<UI.Section.AddressComponent`);
+      lines.push(`${fi}  form={form}`);
+      if (tc.showHouseNo !== false) lines.push(`${fi}  showHouseNo`);
+      if (tc.showAddress !== false) lines.push(`${fi}  showAddress`);
+      if (tc.showDistrict !== false) lines.push(`${fi}  showDistrict`);
+      if (tc.showState !== false) lines.push(`${fi}  showState`);
+      if (tc.showTaluka !== false) lines.push(`${fi}  showTaluka`);
+      if (tc.showVillageCity !== false) lines.push(`${fi}  showVillageCity`);
+      if (tc.showPincode !== false) lines.push(`${fi}  showPincode`);
+      if (tc.showCountry) lines.push(`${fi}  showCountry`);
+      if (tc.showPreview) lines.push(`${fi}  showPreview`);
+      lines.push(`${fi}/>`);
       break;
     }
 
-    // INPUT EXTRAS
-    case 'number2': {
-      lines.push(`${indent}  <NumberField2`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.tooltip) lines.push(`${indent}    tooltiptext="${field.tooltip}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
+    case 'number2':
+      lines.push(`${fi}<UI.Input.Number2`);
+      lines.push(`${fi}  name="${code}"`);
+      lines.push(`${fi}  label="${field.label}"`);
+      if (reqProp) lines.push(`${fi}  ${reqProp}`);
+      if (disabledProp) lines.push(`${fi}  ${disabledProp}`);
+      lines.push(`${fi}/>`);
       break;
-    }
 
     case 'captcha':
-      lines.push(`${indent}  <Captcha`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.disabled) lines.push(`${indent}    disabled`);
-      lines.push(`${indent}  />`);
+      lines.push(`${fi}<UI.Captcha.Default name="${code}" label="${field.label}"${disabledProp ? ` ${disabledProp}` : ''} />`);
       break;
 
     case 'richtext':
-      lines.push(`${indent}  <CKeditorComponent`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.tooltip) lines.push(`${indent}    tooltiptext="${field.tooltip}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}  />`);
-      break;
-
-    // DATE / TIME EXTRAS
-    case 'date-picker': {
-      const tcdp = field.typeConfig || {};
-      lines.push(`${indent}  <DatePicker`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.tooltip) lines.push(`${indent}    tooltiptext="${field.tooltip}"`);
-      lines.push(`${indent}    format="${tcdp.displayFormat || 'DD-MMM-YYYY'}"`);
-      if (tcdp.minDate) lines.push(`${indent}    minDate="${tcdp.minDate}"`);
-      if (tcdp.maxDate) lines.push(`${indent}    maxDate="${tcdp.maxDate}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
-      break;
-    }
-
-    case 'time-picker':
-      lines.push(`${indent}  <TimePicker`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
+      lines.push(`${fi}<UI.Input.RichText`);
+      lines.push(`${fi}  name="${code}"`);
+      lines.push(`${fi}  label="${field.label}"`);
+      if (reqProp) lines.push(`${fi}  ${reqProp}`);
+      if (disabledProp) lines.push(`${fi}  ${disabledProp}`);
+      lines.push(`${fi}/>`);
       break;
 
     case 'inspection-calendar':
-      lines.push(`${indent}  <InspectionCalendar`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (field.disabled) lines.push(`${indent}    disabled`);
-      lines.push(`${indent}  />`);
+      lines.push(`${fi}<UI.DateTime.InspectionCalendar name="${code}" label="${field.label}"${disabledProp ? ` ${disabledProp}` : ''} />`);
       break;
 
-    // DISPLAY / LABEL BLOCKS
+    // ── DISPLAY / LABEL BLOCKS ──
     case 'title': {
       const lvl = field.typeConfig?.level || 2;
-      lines.push(`${indent}  <TitleLabel title="${field.label}" level={${lvl}}${field.required ? ' req' : ''} />`);
+      lines.push(`${fi}<UI.Label.Title title="${field.label}" level={${lvl}}${field.required ? ' req' : ''} />`);
       break;
     }
 
     case 'subtitle':
-      lines.push(`${indent}  <SubtitleLabel subtitle="${field.label}" />`);
+      lines.push(`${fi}<UI.Label.Subtitle subtitle="${field.label}" />`);
       break;
 
     case 'label-data':
-      lines.push(`${indent}  <LabelDataDescription items={[{ label: "${field.label}", data: form.getFieldValue('${code}') ?? '' }]} />`);
+      lines.push(`${fi}<UI.Label.DataDescription items={[{ label: "${field.label}", data: form.getFieldValue('${code}') ?? '' }]} />`);
       break;
 
     case 'note-label': {
-      const tcn = field.typeConfig || {};
-      lines.push(`${indent}  <NoteLabel`);
-      lines.push(`${indent}    note="${field.label}"`);
-      if (tcn.showIcon === false) lines.push(`${indent}    showIcon={false}`);
-      if (tcn.closable) lines.push(`${indent}    closable`);
-      if (tcn.bulletPoints) lines.push(`${indent}    bulletPoints`);
-      lines.push(`${indent}  />`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Label.Note`);
+      lines.push(`${fi}  note="${field.label}"`);
+      if (tc.showIcon === false) lines.push(`${fi}  showIcon={false}`);
+      if (tc.closable) lines.push(`${fi}  closable`);
+      if (tc.bulletPoints) lines.push(`${fi}  bulletPoints`);
+      lines.push(`${fi}/>`);
       break;
     }
 
     case 'warning-label': {
-      const tcw = field.typeConfig || {};
-      lines.push(`${indent}  <WarningLabel`);
-      lines.push(`${indent}    note="${field.label}"`);
-      if (tcw.showIcon === false) lines.push(`${indent}    showIcon={false}`);
-      if (tcw.closable) lines.push(`${indent}    closable`);
-      if (tcw.bulletPoints) lines.push(`${indent}    bulletPoints`);
-      lines.push(`${indent}  />`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Label.Warning`);
+      lines.push(`${fi}  note="${field.label}"`);
+      if (tc.showIcon === false) lines.push(`${fi}  showIcon={false}`);
+      if (tc.closable) lines.push(`${fi}  closable`);
+      if (tc.bulletPoints) lines.push(`${fi}  bulletPoints`);
+      lines.push(`${fi}/>`);
       break;
     }
 
     case 'error-label': {
-      const tce = field.typeConfig || {};
-      lines.push(`${indent}  <ErrorLabel`);
-      lines.push(`${indent}    message="${field.label}"`);
-      if (tce.description) lines.push(`${indent}    description="${tce.description}"`);
-      if (tce.closable) lines.push(`${indent}    closable`);
-      lines.push(`${indent}  />`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Label.Error`);
+      lines.push(`${fi}  message="${field.label}"`);
+      if (tc.description) lines.push(`${fi}  description="${tc.description}"`);
+      if (tc.closable) lines.push(`${fi}  closable`);
+      lines.push(`${fi}/>`);
       break;
     }
 
     case 'success-label': {
-      const tcs = field.typeConfig || {};
-      lines.push(`${indent}  <SuccessLabel`);
-      lines.push(`${indent}    message="${field.label}"`);
-      if (tcs.description) lines.push(`${indent}    description="${tcs.description}"`);
-      if (tcs.closable) lines.push(`${indent}    closable`);
-      lines.push(`${indent}  />`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Label.Success`);
+      lines.push(`${fi}  message="${field.label}"`);
+      if (tc.description) lines.push(`${fi}  description="${tc.description}"`);
+      if (tc.closable) lines.push(`${fi}  closable`);
+      lines.push(`${fi}/>`);
       break;
     }
 
     case 'form-note':
-      lines.push(`${indent}  <FormInstructionsNote>${field.label}</FormInstructionsNote>`);
+      lines.push(`${fi}<UI.Label.FormNote>${field.label}</UI.Label.FormNote>`);
       break;
 
-    // COMPOSITE BLOCKS
+    // ── COMPOSITE BLOCKS ──
     case 'declaration':
-      lines.push(`${indent}  <DeclarationCheckbox`);
-      lines.push(`${indent}    name="${code}"`);
-      lines.push(`${indent}    label="${field.label}"`);
-      if (hasRules) {
-        lines.push(`${indent}    disabled={isFieldDisabled('${code}')}`);
-      } else if (field.disabled) {
-        lines.push(`${indent}    disabled`);
-      }
-      lines.push(`${indent}    rules={${generateValidationRules(field)}}`);
-      lines.push(`${indent}  />`);
+      lines.push(`${fi}<UI.CheckBox.DeclarationCheckbox`);
+      lines.push(`${fi}  name="${code}"`);
+      lines.push(`${fi}  label="${field.label}"`);
+      if (reqProp) lines.push(`${fi}  ${reqProp}`);
+      if (disabledProp) lines.push(`${fi}  ${disabledProp}`);
+      lines.push(`${fi}/>`);
       break;
 
     case 'auth-person':
-      lines.push(`${indent}  <AuthPerson uniqueName="${code}" />`);
+      lines.push(`${fi}<UI.Section.AuthPerson uniqueName="${code}" />`);
       break;
 
     case 'dept-card':
-      lines.push(`${indent}  <DepartmentCard uniqueName="${code}" />`);
+      lines.push(`${fi}<UI.Section.DepartmentCard uniqueName="${code}" />`);
       break;
 
     case 'citizen-card':
-      lines.push(`${indent}  <CitizenCard uniqueName="${code}" />`);
+      lines.push(`${fi}<UI.Section.CitizenCard uniqueName="${code}" />`);
       break;
 
-    // MODALS / OVERLAYS
+    // ── MODALS / OVERLAYS ──
     case 'modal':
-      lines.push(`${indent}  <CustomModal title="${field.label}">`);
-      lines.push(`${indent}    {/* modal content */}`);
-      lines.push(`${indent}  </CustomModal>`);
+      lines.push(`${fi}<UI.Modal.CustomModal title="${field.label}">`);
+      lines.push(`${fi}  {/* modal content */}`);
+      lines.push(`${fi}</UI.Modal.CustomModal>`);
       break;
 
     case 'drawer':
-      lines.push(`${indent}  <CustomDrawer title="${field.label}">`);
-      lines.push(`${indent}    {/* drawer content */}`);
-      lines.push(`${indent}  </CustomDrawer>`);
+      lines.push(`${fi}<UI.Drawer.CustomDrawer title="${field.label}">`);
+      lines.push(`${fi}  {/* drawer content */}`);
+      lines.push(`${fi}</UI.Drawer.CustomDrawer>`);
       break;
 
-    // LAYOUT / CONTAINERS
+    // ── LAYOUT / CONTAINERS ──
     case 'header-divider': {
-      const tch = field.typeConfig || {};
-      lines.push(`${indent}  <HeaderDivider title="${field.label}"`);
-      if (tch.BtnName) lines.push(`${indent}    BtnName="${tch.BtnName}"`);
-      if (tch.compact) lines.push(`${indent}    compact`);
-      lines.push(`${indent}  />`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Panel.HeaderDivider title="${field.label}"`);
+      if (tc.BtnName) lines.push(`${fi}  BtnName="${tc.BtnName}"`);
+      if (tc.compact) lines.push(`${fi}  compact`);
+      lines.push(`${fi}/>`);
       break;
     }
 
     case 'collapsible-cols':
-      lines.push(`${indent}  <CollapsibleColumns>`);
-      lines.push(`${indent}    {/* columns content */}`);
-      lines.push(`${indent}  </CollapsibleColumns>`);
+      lines.push(`${fi}<UI.Layout.CollapsibleColumns>`);
+      lines.push(`${fi}  {/* columns content */}`);
+      lines.push(`${fi}</UI.Layout.CollapsibleColumns>`);
       break;
 
     case 'card':
-      lines.push(`${indent}  <CardWithHeader title="${field.label}">`);
-      lines.push(`${indent}    {/* card content */}`);
-      lines.push(`${indent}  </CardWithHeader>`);
+      lines.push(`${fi}<UI.Panel.CardWithHeader title="${field.label}">`);
+      lines.push(`${fi}  {/* card content */}`);
+      lines.push(`${fi}</UI.Panel.CardWithHeader>`);
       break;
 
     case 'collapsible-panel': {
-      const tcp = field.typeConfig || {};
-      lines.push(`${indent}  <CollapsiblePanel`);
-      lines.push(`${indent}    header="${field.label}"`);
-      if (tcp.keyId || code) lines.push(`${indent}    keyId="${tcp.keyId || code}"`);
-      if (tcp.defaultActive === false) lines.push(`${indent}    defaultActive={false}`);
-      lines.push(`${indent}  >`);
-      lines.push(`${indent}    {/* panel content */}`);
-      lines.push(`${indent}  </CollapsiblePanel>`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Panel.CollapsiblePanel`);
+      lines.push(`${fi}  header="${field.label}"`);
+      lines.push(`${fi}  keyId="${tc.keyId || code}"`);
+      if (tc.defaultActive === false) lines.push(`${fi}  defaultActive={false}`);
+      lines.push(`${fi}>`);
+      lines.push(`${fi}  {/* panel content */}`);
+      lines.push(`${fi}</UI.Panel.CollapsiblePanel>`);
       break;
     }
 
     case 'collapsible-section': {
-      const tcss = field.typeConfig || {};
-      lines.push(`${indent}  <CollapsibleSection`);
-      lines.push(`${indent}    header="${field.label}"`);
-      if (tcss.keyId || code) lines.push(`${indent}    keyId="${tcss.keyId || code}"`);
-      if (tcss.defaultActive === false) lines.push(`${indent}    defaultActive={false}`);
-      lines.push(`${indent}  >`);
-      lines.push(`${indent}    {/* section content */}`);
-      lines.push(`${indent}  </CollapsibleSection>`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Panel.CollapsibleSection`);
+      lines.push(`${fi}  header="${field.label}"`);
+      lines.push(`${fi}  keyId="${tc.keyId || code}"`);
+      if (tc.defaultActive === false) lines.push(`${fi}  defaultActive={false}`);
+      lines.push(`${fi}>`);
+      lines.push(`${fi}  {/* section content */}`);
+      lines.push(`${fi}</UI.Panel.CollapsibleSection>`);
       break;
     }
 
     case 'legend-panel':
-      lines.push(`${indent}  <LegendLeftPanel title="${field.label}">`);
-      lines.push(`${indent}    {/* content */}`);
-      lines.push(`${indent}  </LegendLeftPanel>`);
+      lines.push(`${fi}<UI.Panel.LegendLeftPanel title="${field.label}">`);
+      lines.push(`${fi}  {/* content */}`);
+      lines.push(`${fi}</UI.Panel.LegendLeftPanel>`);
       break;
 
     case 'info-panel':
-      lines.push(`${indent}  <InfoPanel fields={[]} />`);
+      lines.push(`${fi}<UI.Panel.InfoPanel fields={[]} />`);
       break;
 
-    // @section COMPONENTS
+    // ── @section COMPONENTS ──
     case 'bank-input': {
-      const tcbi = field.typeConfig || {};
-      lines.push(`${indent}  <BankComponent`);
-      lines.push(`${indent}    form={form}`);
-      if (tcbi.btnName) lines.push(`${indent}    btnName="${tcbi.btnName}"`);
-      if (field.label) lines.push(`${indent}    label="${field.label}"`);
-      if (tcbi.showState) lines.push(`${indent}    showState`);
-      if (tcbi.accountNoFieldShow === false) lines.push(`${indent}    accountNoFieldShow={false}`);
-      if (tcbi.preventEdit) lines.push(`${indent}    preventEdit`);
-      lines.push(`${indent}    onSelectionChanges={(bankData) => { /* handle bank selection */ }}`);
-      lines.push(`${indent}  />`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Section.BankComponent`);
+      lines.push(`${fi}  form={form}`);
+      if (tc.btnName) lines.push(`${fi}  btnName="${tc.btnName}"`);
+      if (field.label) lines.push(`${fi}  label="${field.label}"`);
+      if (tc.showState) lines.push(`${fi}  showState`);
+      if (tc.accountNoFieldShow === false) lines.push(`${fi}  accountNoFieldShow={false}`);
+      if (tc.preventEdit) lines.push(`${fi}  preventEdit`);
+      lines.push(`${fi}  onSelectionChanges={(bankData) => { /* handle bank selection */ }}`);
+      lines.push(`${fi}/>`);
       break;
     }
 
     case 'email-otp': {
-      const tceo = field.typeConfig || {};
-      lines.push(`${indent}  <EmailOTPVerification`);
-      lines.push(`${indent}    ref={${code}Ref}`);
-      lines.push(`${indent}    form={form}`);
-      if (field.label) lines.push(`${indent}    title="${field.label}"`);
-      lines.push(`${indent}    serviceDtlId="${tceo.serviceDtlId || ''}"`);
-      lines.push(`${indent}    statusKey="${tceo.statusKey || ''}"`);
-      if (tceo.otpLength && tceo.otpLength !== 6) lines.push(`${indent}    otpLength={${tceo.otpLength}}`);
-      if (tceo.validitySeconds && tceo.validitySeconds !== 600) lines.push(`${indent}    validitySeconds={${tceo.validitySeconds}}`);
-      if (tceo.showEmailPanel) lines.push(`${indent}    showEmail`);
-      lines.push(`${indent}    onVerificationSuccess={(data) => { /* handle verification */ }}`);
-      lines.push(`${indent}  />`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Section.EmailOTPVerification`);
+      lines.push(`${fi}  ref={${code}Ref}`);
+      lines.push(`${fi}  form={form}`);
+      if (field.label) lines.push(`${fi}  title="${field.label}"`);
+      lines.push(`${fi}  serviceDtlId="${tc.serviceDtlId || ''}"`);
+      lines.push(`${fi}  statusKey="${tc.statusKey || ''}"`);
+      if (tc.otpLength && tc.otpLength !== 6) lines.push(`${fi}  otpLength={${tc.otpLength}}`);
+      if (tc.validitySeconds && tc.validitySeconds !== 600) lines.push(`${fi}  validitySeconds={${tc.validitySeconds}}`);
+      if (tc.showEmailPanel) lines.push(`${fi}  showEmail`);
+      lines.push(`${fi}  onVerificationSuccess={(data) => { /* handle verification */ }}`);
+      lines.push(`${fi}/>`);
       break;
     }
 
     case 'sms-otp': {
-      const tcso = field.typeConfig || {};
-      lines.push(`${indent}  <SMSOTPVerification`);
-      lines.push(`${indent}    ref={${code}Ref}`);
-      lines.push(`${indent}    form={form}`);
-      if (field.label) lines.push(`${indent}    title="${field.label}"`);
-      lines.push(`${indent}    serviceDtlId="${tcso.serviceDtlId || ''}"`);
-      lines.push(`${indent}    statusKey="${tcso.statusKey || ''}"`);
-      if (tcso.otpLength && tcso.otpLength !== 6) lines.push(`${indent}    otpLength={${tcso.otpLength}}`);
-      if (tcso.validitySeconds && tcso.validitySeconds !== 600) lines.push(`${indent}    validitySeconds={${tcso.validitySeconds}}`);
-      if (tcso.showMobilePanel) lines.push(`${indent}    showMobile`);
-      lines.push(`${indent}    onVerificationSuccess={(data) => { /* handle verification */ }}`);
-      lines.push(`${indent}  />`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Section.SMSOTPVerification`);
+      lines.push(`${fi}  ref={${code}Ref}`);
+      lines.push(`${fi}  form={form}`);
+      if (field.label) lines.push(`${fi}  title="${field.label}"`);
+      lines.push(`${fi}  serviceDtlId="${tc.serviceDtlId || ''}"`);
+      lines.push(`${fi}  statusKey="${tc.statusKey || ''}"`);
+      if (tc.otpLength && tc.otpLength !== 6) lines.push(`${fi}  otpLength={${tc.otpLength}}`);
+      if (tc.validitySeconds && tc.validitySeconds !== 600) lines.push(`${fi}  validitySeconds={${tc.validitySeconds}}`);
+      if (tc.showMobilePanel) lines.push(`${fi}  showMobile`);
+      lines.push(`${fi}  onVerificationSuccess={(data) => { /* handle verification */ }}`);
+      lines.push(`${fi}/>`);
       break;
     }
 
     case 'survey-subdivision': {
-      const tcsv = field.typeConfig || {};
-      lines.push(`${indent}  <SurveySubdivision`);
-      lines.push(`${indent}    form={form}`);
-      if (tcsv.uniqueName) lines.push(`${indent}    uniqueName="${tcsv.uniqueName}"`);
-      if (tcsv.talukaid) lines.push(`${indent}    talukaid="${tcsv.talukaid}"`);
-      if (tcsv.villageid) lines.push(`${indent}    villageid="${tcsv.villageid}"`);
-      if (tcsv.showDistrictSurvey === false) lines.push(`${indent}    showDistrict={false}`);
-      lines.push(`${indent}  />`);
+      const tc = field.typeConfig || {};
+      lines.push(`${fi}<UI.Section.SurveySubdivision`);
+      lines.push(`${fi}  form={form}`);
+      if (tc.uniqueName) lines.push(`${fi}  uniqueName="${tc.uniqueName}"`);
+      if (tc.talukaid) lines.push(`${fi}  talukaid="${tc.talukaid}"`);
+      if (tc.villageid) lines.push(`${fi}  villageid="${tc.villageid}"`);
+      if (tc.showDistrictSurvey === false) lines.push(`${fi}  showDistrict={false}`);
+      lines.push(`${fi}/>`);
       break;
     }
 
@@ -1198,7 +1331,7 @@ function generateField(
 
   if (colTag) lines.push(`${indent}${colClose}`);
 
-  if (hasRules) {
+  if (ruleActions.hasShow) {
     lines.push(`${indent})}`);
   }
 
@@ -1223,110 +1356,30 @@ function gelColCloseTag(colSpan: number): string {
   return tag ? `</${tag}>` : '</UI.Layout.Col8>';
 }
 
-function buildImports(fields: Field[], tabs: Tab[]): string[] {
-  const customImports = new Set<string>();
-  const labelImports = new Set<string>();
-  const otherImports = new Map<string, Set<string>>();
-  const defaultImports: { alias: string; path: string }[] = [];
-  // DateTime namespace: { dob, YearPicker, MonthPicker, RestrictedDateField }
-  const dateTimeCustom = new Set<string>();
-  // @section named exports
-  const sectionImports = new Set<string>();
-
-  // Repeater sections need ModalDataTable + CardWithHeader
-  const hasRepeater = tabs.some((t) => t.sections.some((s) => s.repeatable));
-  if (hasRepeater) {
-    if (!otherImports.has('@ui/Table')) otherImports.set('@ui/Table', new Set());
-    otherImports.get('@ui/Table')!.add('ModalDataTable');
-    if (!otherImports.has('@ui/Panel')) otherImports.set('@ui/Panel', new Set());
-    otherImports.get('@ui/Panel')!.add('CardWithHeader');
-  }
-
-  // Fields that come from @ui/DateTime/Custom via namespace
-  const DATE_TIME_CUSTOM_TYPES = new Set(['dob', 'year-picker', 'month-picker', 'restricted-date']);
-
-  for (const field of fields) {
-    const entry = componentRegistry[field.type];
-    if (!entry || !entry.importPath) continue;
-
-    if (DATE_TIME_CUSTOM_TYPES.has(field.type)) {
-      // These come from: import * as DateTime from '@ui/DateTime/Custom';
-      dateTimeCustom.add(field.type);
-      continue;
-    }
-
-    if (entry.importPath === '@ui/Custom') {
-      customImports.add(entry.gelComponent);
-    } else if (entry.importPath === '@ui/Label') {
-      labelImports.add(entry.gelComponent);
-    } else if (entry.importPath === '@section') {
-      sectionImports.add(entry.gelComponent);
-    } else if (entry.importAlias && (
-      entry.importPath.startsWith('@common/') ||
-      entry.importPath.startsWith('@section') ||
-      entry.importPath.startsWith('@ui/Input/captcha') ||
-      entry.importPath.startsWith('@ui/Input/ckeditor')
-    )) {
-      // Default imports
-      defaultImports.push({ alias: entry.importAlias, path: entry.importPath });
-    } else {
-      if (!otherImports.has(entry.importPath)) {
-        otherImports.set(entry.importPath, new Set());
-      }
-      otherImports.get(entry.importPath)!.add(entry.gelComponent);
-    }
-  }
-
-  // Always add CustomButton if there are actions
-  if (tabs.some((t) => t.actions.length > 0)) {
-    customImports.add('CustomButton');
-  }
-
-  const lines: string[] = [];
-  if (customImports.size > 0) {
-    lines.push(`import { ${[...customImports].sort().join(', ')} } from '@ui/Custom';`);
-  }
-  if (labelImports.size > 0) {
-    lines.push(`import { ${[...labelImports].sort().join(', ')} } from '@ui/Label';`);
-  }
-  if (sectionImports.size > 0) {
-    lines.push(`import { ${[...sectionImports].sort().join(', ')} } from '@section';`);
-  }
-  if (dateTimeCustom.size > 0) {
-    lines.push(`import * as DateTime from '@ui/DateTime/Custom';`);
-  }
-  for (const [path, components] of otherImports) {
-    lines.push(`import { ${[...components].sort().join(', ')} } from '${path}';`);
-  }
-  for (const di of defaultImports) {
-    lines.push(`import ${di.alias} from '${di.path}';`);
-  }
-
-  return lines;
+// Variable name for a section visibility rule — e.g. "show_section_permissionDetails"
+function sectionVisVar(sectionId: string, tab: Tab): string {
+  const section = tab.sections.find((s) => s.id === sectionId);
+  const base = section ? labelToFieldCode(section.title || 'section') : sanitizeVar(sectionId);
+  return `show_section_${base}`;
 }
 
-function collectAllFields(tabs: Tab[]): Field[] {
-  const fields: Field[] = [];
-  for (const tab of tabs) {
-    for (const section of tab.sections) {
-      for (const field of section.fields) {
-        if (field.type !== 'spacer' && field.type !== 'divider') {
-          fields.push(field);
-        }
-      }
-    }
-  }
-  return fields;
+// Sanitize an ID into a safe JS variable name fragment
+function sanitizeVar(id: string): string {
+  return id.replace(/[^a-zA-Z0-9]/g, '_');
 }
 
-function collectRepeaterSections(tabs: Tab[]): Section[] {
-  const out: Section[] = [];
-  for (const tab of tabs) {
-    for (const section of tab.sections) {
-      if (section.repeatable) out.push(section);
+// Determine which rule-driven variables exist for a given field
+function fieldRuleActions(field: Field, rules: FieldRule[]): { hasShow: boolean; hasReq: boolean; hasDisabled: boolean } {
+  const result = { hasShow: false, hasReq: false, hasDisabled: false };
+  for (const rule of rules) {
+    if (rule.targetFieldId !== field.id) continue;
+    for (const action of rule.actions) {
+      if (action.actionType === 'SET_VISIBLE') result.hasShow = true;
+      if (action.actionType === 'SET_REQUIRED') result.hasReq = true;
+      if (action.actionType === 'SET_DISABLED' || action.actionType === 'SET_READONLY') result.hasDisabled = true;
     }
   }
-  return out;
+  return result;
 }
 
 // State variable name for a repeater's row array — e.g. "educationDetailsData"
@@ -1363,6 +1416,62 @@ function collectAllRules(tabs: Tab[]): FieldRule[] {
     if (tab.rules) rules.push(...tab.rules);
   }
   return rules;
+}
+
+// Collect rules whose target field, section, or action belongs to this tab
+function collectTabRules(tab: Tab, tabFields: Field[]): FieldRule[] {
+  const fieldIds = new Set(tabFields.map((f) => f.id));
+  const sectionIds = new Set(tab.sections.map((s) => s.id));
+  const actionIds = new Set(tab.actions.map((a) => a.id));
+  return (tab.rules || []).filter((r) =>
+    (r.targetFieldId && fieldIds.has(r.targetFieldId)) ||
+    (r.targetSectionId && sectionIds.has(r.targetSectionId)) ||
+    (r.targetActionId && actionIds.has(r.targetActionId))
+  );
+}
+
+// Build a JS expression from rule conditions.
+// AND within same groupNo, OR between groups.
+function buildConditionExpr(conditions: import('../types/form').RuleCondition[], fields: Field[]): string {
+  if (conditions.length === 0) return 'true';
+
+  const groups = new Map<number, string[]>();
+  for (const cond of conditions) {
+    const wField = fields.find((f) => getFieldCode(f) === cond.leftField || f.id === cond.leftField);
+    if (!wField) continue;
+    const wCode = `watched_${getFieldCode(wField)}`;
+    const expr = conditionToJs(wCode, cond.operator, cond.rightValue);
+    if (!groups.has(cond.groupNo)) groups.set(cond.groupNo, []);
+    groups.get(cond.groupNo)!.push(expr);
+  }
+
+  const groupExprs = [...groups.values()].map((exprs) =>
+    exprs.length === 1 ? exprs[0] : `(${exprs.join(' && ')})`,
+  );
+
+  return groupExprs.length === 1 ? groupExprs[0] : `(${groupExprs.join(' || ')})`;
+}
+
+function conditionToJs(
+  varName: string,
+  op: string,
+  value: string | number | boolean | string[] | undefined,
+): string {
+  const v = typeof value === 'string' ? `'${value}'` : JSON.stringify(value);
+  switch (op) {
+    case 'EQ': return `${varName} === ${v}`;
+    case 'NEQ': return `${varName} !== ${v}`;
+    case 'GT': return `${varName} > ${v}`;
+    case 'GTE': return `${varName} >= ${v}`;
+    case 'LT': return `${varName} < ${v}`;
+    case 'LTE': return `${varName} <= ${v}`;
+    case 'IN': return `${v}?.includes(${varName})`;
+    case 'NOT_IN': return `!${v}?.includes(${varName})`;
+    case 'CONTAINS': return `String(${varName} ?? '').includes(${v})`;
+    case 'IS_EMPTY': return `!${varName}`;
+    case 'IS_NOT_EMPTY': return `!!${varName}`;
+    default: return 'true';
+  }
 }
 
 function getFieldCode(field: Field): string {

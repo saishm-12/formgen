@@ -72,7 +72,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
   };
 
   // ─── Shared label (GEL style: Montserrat, 14px semibold, red asterisk via .astrikspan) ───
-  const Label = () => (
+  const labelEl = (
     <label className="gel-label">
       {isRequired && <span className="astrikspan">*</span>}
       {field.label}
@@ -84,8 +84,8 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     </label>
   );
 
-  const Err = () => validationError ? <div className="gel-error-msg">{validationError}</div> : null;
-  const Help = () => field.helpText ? <div className="gel-help-text">{field.helpText}</div> : null;
+  const errEl = validationError ? <div className="gel-error-msg">{validationError}</div> : null;
+  const helpEl = field.helpText ? <div className="gel-help-text">{field.helpText}</div> : null;
 
   const inputCls = `gel-input${validationError ? ' error' : ''}${isDisabled || isReadOnly ? ' disabled' : ''}`;
   const selectCls = `gel-select${validationError ? ' error' : ''}`;
@@ -103,7 +103,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'ifsc':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <input
             type={field.type === 'email' ? 'email' : field.type === 'url' ? 'url' : 'text'}
             value={String(value ?? '')}
@@ -121,8 +121,8 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
             className={inputCls}
             style={{ fontFamily: 'inherit' }}
           />
-          <Help />
-          <Err />
+          {helpEl}
+          {errEl}
         </div>
       );
 
@@ -130,7 +130,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'password':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <input
             type="password"
             value={String(value ?? '')}
@@ -140,7 +140,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
             disabled={isDisabled || isReadOnly}
             className={inputCls}
           />
-          <Err />
+          {errEl}
         </div>
       );
 
@@ -160,7 +160,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
       else addonRight = tc.addon || field.unit || '';
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div className="gel-addon-wrap">
             {addonLeft && <span className="gel-addon-left">{addonLeft}</span>}
             <input
@@ -181,7 +181,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
             />
             {addonRight && <span className="gel-addon">{addonRight}</span>}
           </div>
-          <Err />
+          {errEl}
         </div>
       );
     }
@@ -190,7 +190,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'textarea':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <textarea
             value={String(value ?? '')}
             onChange={(e) => { onChange(e.target.value); setValidationError(null); }}
@@ -206,7 +206,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
               {String(value ?? '').length} / {field.typeConfig.maxLength}
             </div>
           )}
-          <Err />
+          {errEl}
         </div>
       );
 
@@ -214,7 +214,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'select':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <select
             value={String(value ?? '')}
             onChange={(e) => { onChange(e.target.value); setValidationError(null); }}
@@ -228,7 +228,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
             ))}
           </select>
           {apiError && <div className="gel-help-text" style={{ color: '#faad14' }}>Failed to load options</div>}
-          <Err />
+          {errEl}
         </div>
       );
 
@@ -236,7 +236,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'multiselect':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div style={{ border: '1px solid var(--gel-border)', borderRadius: 6, padding: '4px 8px', background: '#fff', maxHeight: 140, overflowY: 'auto' }}>
             {resolvedOptions.map((opt) => {
               const checked = Array.isArray(value) && (value as string[]).includes(opt.value);
@@ -254,7 +254,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
               );
             })}
           </div>
-          <Err />
+          {errEl}
         </div>
       );
 
@@ -262,7 +262,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'radio':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div style={{ display: 'flex', flexDirection: field.typeConfig?.vertical ? 'column' : 'row', flexWrap: 'wrap', gap: field.typeConfig?.vertical ? 6 : '6px 16px' }}>
             {resolvedOptions.map((opt) => (
               <label key={opt.value} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, cursor: isDisabled ? 'not-allowed' : 'pointer', color: 'var(--gel-text)' }}>
@@ -275,7 +275,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
               </label>
             ))}
           </div>
-          <Err />
+          {errEl}
         </div>
       );
 
@@ -283,7 +283,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'radio-clubbed':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div className="gel-radio-btn-group">
             {resolvedOptions.map((opt) => (
               <button
@@ -297,7 +297,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
               </button>
             ))}
           </div>
-          <Err />
+          {errEl}
         </div>
       );
 
@@ -305,7 +305,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'checkbox':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div style={{ display: 'flex', flexDirection: field.typeConfig?.vertical ? 'column' : 'row', flexWrap: 'wrap', gap: field.typeConfig?.vertical ? 6 : '6px 16px' }}>
             {resolvedOptions.length > 0 ? (
               resolvedOptions.map((opt) => {
@@ -333,7 +333,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
               </label>
             )}
           </div>
-          <Err />
+          {errEl}
         </div>
       );
 
@@ -341,7 +341,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'toggle':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <button
             type="button"
             className={`gel-switch${value ? ' on' : ''}`}
@@ -362,7 +362,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'inspection-calendar':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           {field.type === 'dob' ? (
             <div className="gel-addon-wrap">
               <input type="date" value={String(value ?? '')} onBlur={handleBlur}
@@ -383,33 +383,33 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
               className={inputCls}
             />
           )}
-          <Err />
+          {errEl}
         </div>
       );
 
     case 'year-picker':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <input type="number" value={String(value ?? '')} placeholder="YYYY"
             min={field.typeConfig?.fromYear || 1900}
             max={field.typeConfig?.toYear || new Date().getFullYear()}
             onChange={(e) => { onChange(e.target.value); setValidationError(null); }}
             disabled={isDisabled} className={inputCls}
           />
-          <Err />
+          {errEl}
         </div>
       );
 
     case 'month-picker':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <input type="month" value={String(value ?? '')}
             onChange={(e) => { onChange(e.target.value); setValidationError(null); }}
             disabled={isDisabled} className={inputCls}
           />
-          <Err />
+          {errEl}
         </div>
       );
 
@@ -417,7 +417,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'time-picker':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <input type="time" value={String(value ?? '')}
             onChange={(e) => onChange(e.target.value)}
             disabled={isDisabled} className={inputCls}
@@ -428,7 +428,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'range-picker':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="date" disabled={isDisabled} className={inputCls} style={{ flex: 1 }} />
             <span style={{ color: '#999', fontSize: 14 }}>~</span>
@@ -443,7 +443,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
       const otpVal = String(value ?? '').padEnd(len, '');
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div className="gel-otp-wrap">
             {Array.from({ length: len }).map((_, i) => (
               <input
@@ -461,7 +461,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
               />
             ))}
           </div>
-          <Err />
+          {errEl}
         </div>
       );
     }
@@ -471,7 +471,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'masked-number':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <input
             type="password"
             value={String(value ?? '')}
@@ -487,7 +487,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
             style={{ WebkitTextSecurity: 'disc' } as React.CSSProperties}
             className={inputCls}
           />
-          <Err />
+          {errEl}
         </div>
       );
 
@@ -495,7 +495,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'file':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div className="gel-upload-area">
             <div className="gel-upload-btn-wrap">
               <button type="button" className="gel-btn gel-btn-primary" style={{ height: 30 }}>
@@ -512,7 +512,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
               <div style={{ fontSize: 12, color: '#faad14', marginTop: 4 }}>{field.typeConfig.note}</div>
             )}
           </div>
-          <Err />
+          {errEl}
         </div>
       );
 
@@ -520,7 +520,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'photo':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div className="gel-upload-area" style={{ padding: '24px 16px' }}>
             <div style={{ fontSize: 32, marginBottom: 8 }}>📷</div>
             <div style={{ fontSize: 14, color: '#555' }}>Click to upload applicant photo</div>
@@ -533,7 +533,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'common-upload':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div className="gel-upload-area" style={{ display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', padding: '10px 16px' }}>
             <span style={{ fontSize: 20 }}>📁</span>
             <span style={{ fontSize: 14, color: '#555' }}>Click to choose file</span>
@@ -568,20 +568,20 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'number2':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <input type="number" value={String(value ?? '')}
             onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
             placeholder={field.placeholder ?? '0'}
             disabled={isDisabled} className={inputCls}
           />
-          <Err />
+          {errEl}
         </div>
       );
 
     case 'captcha':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ flex: 1, border: '1px dashed var(--gel-border)', borderRadius: 6, padding: '10px 16px', textAlign: 'center', background: '#f5f5f5', userSelect: 'none' }}>
               <span style={{ fontFamily: 'monospace', fontSize: 18, letterSpacing: 6, color: '#555', textDecoration: 'line-through' }}>A7x2Rq</span>
@@ -596,7 +596,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'richtext':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div style={{ border: '1px solid var(--gel-border)', borderRadius: 6, overflow: 'hidden' }}>
             <div style={{ display: 'flex', gap: 4, padding: '4px 8px', background: '#f5f5f5', borderBottom: '1px solid var(--gel-border)' }}>
               {['B', 'I', 'U', '🔗', '≡'].map((t) => (
@@ -626,7 +626,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'computed':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <input type="text" value={String(value ?? '')} disabled className="gel-input"
             style={{ background: '#f5f5f5', color: 'rgba(0,0,0,0.4)', fontStyle: 'italic' }}
           />
@@ -750,7 +750,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'auth-person':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div style={{ border: '1px solid var(--gel-border)', borderRadius: 6, padding: 12, background: '#fafafa' }}>
             <div style={{ fontWeight: 600, fontSize: 13, color: '#555', marginBottom: 8 }}>Authorized Person</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
@@ -766,7 +766,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     case 'citizen-card':
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <div style={{ border: '1px solid var(--gel-border)', borderRadius: 8, padding: 16, background: '#fff', display: 'flex', alignItems: 'center', gap: 14 }}>
             <div style={{ width: 48, height: 48, borderRadius: '50%', background: '#f0f0f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, flexShrink: 0 }}>
               {field.type === 'dept-card' ? '🏛' : '👤'}
@@ -969,7 +969,7 @@ export function RenderedField({ field, value, onChange, overrides, formData }: R
     default:
       return (
         <div className="gel-form-item">
-          <Label />
+          {labelEl}
           <input type="text" value={String(value ?? '')}
             onChange={(e) => onChange(e.target.value)}
             placeholder={field.placeholder}
